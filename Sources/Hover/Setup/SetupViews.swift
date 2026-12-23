@@ -360,25 +360,28 @@ struct PermissionRow: View {
     }
 }
 
-/// In Settings: the switch of the daily check for a newer Hover, and a button to that version's page when there is one.
+/// In Settings: the switch of the automatic updates, and a button to restart when one is ready.
 struct UpdateRow: View {
     @ObservedObject var model: SetupModel
     @Environment(\.palette) private var p
+    private var explanation: String {
+        guard Updater.available else { return "This build comes from the source: it does not update itself." }
+        return model.updateReady.map { "Hover \($0) is installed when you quit." } ?? "Hover checks GitHub daily and updates when you quit."
+    }
     var body: some View {
         HStack(spacing: 14) {
             RowIcon(symbol: "arrow.down.circle")
             VStack(alignment: .leading, spacing: 2) {
-                Text("Check for updates").font(SetupTheme.sans(14, .semibold)).foregroundStyle(p.ink)
-                Text("Hover asks GitHub when it opens, then once a day. It installs nothing.")
-                    .font(SetupTheme.sans(12.5)).foregroundStyle(p.soft)
+                Text("Automatic updates").font(SetupTheme.sans(14, .semibold)).foregroundStyle(p.ink)
+                Text(explanation).font(SetupTheme.sans(12.5)).foregroundStyle(p.soft)
             }
             Spacer()
-            if let update = model.update {
-                Button("Get Hover \(update.version)") { NSWorkspace.shared.open(update.page) }.buttonStyle(QuietButton()).fixedSize()
-                    .help("Open its page on GitHub")
+            if let version = model.updateReady {
+                Button("Restart for \(version)") { model.onRestartToUpdate?() }.buttonStyle(QuietButton()).fixedSize()
+                    .help("Install Hover \(version) and open it")
             }
-            Toggle("Check for updates", isOn: Binding(get: { model.checksForUpdates }, set: { model.setUpdateChecks($0) }))
-                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(p.accent)
+            Toggle("Automatic updates", isOn: Binding(get: { model.checksForUpdates }, set: { model.setUpdateChecks($0) }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(p.accent).disabled(!Updater.available)
         }
         .padding(.horizontal, 14).frame(height: 64)
     }

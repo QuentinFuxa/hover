@@ -4,8 +4,7 @@
 
 ## First launch
 
-The [0.1.6 preview](https://github.com/hcompai/hover/releases/tag/v0.1.6-preview)
-requires an Apple Silicon Mac running macOS 14 or later.
+[Hover](https://github.com/hcompai/hover/releases/latest) requires an Apple Silicon Mac running macOS 14 or later.
 
 1. Drag Hover into Applications if you installed from the DMG. The app is signed by H and
    notarized by Apple; confirm if macOS says that it was downloaded from the internet.
@@ -54,11 +53,16 @@ Hover's permissions and moves the app to the Trash. If you only drag Hover to th
 
 ### Updates
 
-When a newer version is published, **Update Available** appears in the Hover menu and under Hover’s arrow in the menu bar, and
-**Settings… → Permissions** shows a button for it. They open that version’s page on GitHub: download the DMG there, quit Hover
-and drag the new one into Applications. Hover never downloads or installs a version itself.
+Hover updates itself. It asks GitHub for the latest version when it opens, then once a day, and downloads it in the background.
+Without an answer, it tries again an hour later.
+The new version is installed when you quit Hover. To have it at once, choose **Restart to Update** in the Hover menu, under
+Hover’s arrow in the menu bar, or in **Settings… → Permissions**. Hover never restarts on its own.
 
-Hover asks GitHub when it opens, then once a day. Without an answer, it tries again an hour later. To stop this, turn off **Check for updates** in **Settings… → Permissions**.
+**Check for Updates…**, in the same menus, asks right away. To stop the daily check and the downloads, turn off
+**Automatic updates** in **Settings… → Permissions**.
+
+Hover installs only a version signed by H. Up to 0.1.6, it cannot update itself: download
+[the latest version](https://github.com/hcompai/hover/releases/latest) once, quit Hover and drag the new one into Applications.
 
 ## Keyboard and voice
 

@@ -5,6 +5,11 @@
 Packaged builds with ElevenLabs browser sign-in include the [official CLI](https://github.com/elevenlabs/cli).
 Its license is bundled at `Contents/Resources/ElevenLabs-CLI-LICENSE.txt`.
 
+## Sparkle (MIT)
+
+Installs the updates: https://sparkle-project.org. Its license, and those of the code it includes, are bundled at
+`Contents/Resources/Sparkle-LICENSE.txt`.
+
 ## Parakeet TDT 0.6b v3 (CC BY 4.0)
 
 Hover can download this speech model by NVIDIA, in [FluidInference's Core ML conversion](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml),

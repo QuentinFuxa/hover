@@ -32,9 +32,10 @@ A model that misreads a screen or clicks the wrong thing with no attacker involv
   screen, to H's Models API: on H's European server if your account has access to it, otherwise on the one in the US.
   When the European server fails or is too slow, requests go to the US one for ten minutes, without a message.
   With ElevenLabs or Gradium, your audio goes to that company. With the voice model on the Mac, it stays there.
-- **Update check.** When it opens, then once a day, Hover asks GitHub for its latest version (an hour later if it got no answer). GitHub sees your IP address;
-  the request says nothing else about you, your Mac or your keys. It starts once you have accepted the terms, and
-  **Check for updates** in Settings turns it off.
+- **Updates.** When it opens, then once a day, Hover asks GitHub for its latest version (an hour later if it got no answer). GitHub sees your IP address;
+  the request says nothing else about you, your Mac or your keys. A newer version is downloaded, and installed when Hover
+  quits, only if it is signed by H like the one you have. This starts once you have accepted the terms, and
+  **Automatic updates** in Settings turns it off.
 - **How long it is kept.** H deletes screenshots once processed, and your requests and what Hover did after 30 days, or
   90 days outside the European Economic Area ([privacy policy](Resources/Legal/privacy-policy.md)). Audio sent to
   ElevenLabs or Gradium follows that company's own rules.

@@ -26,8 +26,8 @@ import SwiftUI
     @Published private var speechSaves: [String: Task<Void, Never>] = [:]
     @Published var useElevenLabs: Bool = CloudSpeech.engine == "elevenlabs"
     @Published private(set) var checksForUpdates = Preferences.checkForUpdates
-    /// A newer Hover, when there is one.
-    @Published var update: UpdateCheck.Update?
+    /// The version that is downloaded and waits for a restart.
+    @Published var updateReady: String?
     enum SignInState: Equatable { case idle, waiting, finishing, failed(String) }
     @Published private(set) var signIn: SignInState = .idle
     @Published private(set) var elevenConnected = false
@@ -46,6 +46,7 @@ import SwiftUI
     /// The voice model is ready, or will not be: the download failed or was cancelled.
     var onVoiceSettled: (() -> Void)?
     var onUpdateChecksChanged: (() -> Void)?
+    var onRestartToUpdate: (() -> Void)?
     private var timer: Timer?
 
     init() {

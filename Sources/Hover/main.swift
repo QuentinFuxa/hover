@@ -10,7 +10,7 @@ import DiveKit
     let answerBubble = AnswerBubble()
     let ink = InkOverlay()
     let confirm = ConfirmPill()
-    let updates = UpdateCheck()
+    let updates = Updater()
     var keepOffer: Task<Void, Never>?
     var stopHotKeys: [UInt32: EventHotKeyRef] = [:]
     var voiceHotKey: EventHotKeyRef?
@@ -200,10 +200,11 @@ import DiveKit
         setup.model.onFinish = { [weak self] in
             setup.close(); self?.welcome(talk: setup.model.startsTalking)
         }
+        setup.model.onRestartToUpdate = { [weak self] in self?.updates.restart() }
         setup.model.onUpdateChecksChanged = { [weak self] in self?.updates.refresh() }
         updates.onChange = { [weak self] in
             guard let self else { return }
-            setup.model.update = self.updates.update
+            setup.model.updateReady = self.updates.ready
             self.buildMenu()
         }
         updates.start()
@@ -596,7 +597,7 @@ import DiveKit
         let appItem = NSMenuItem(); main.addItem(appItem)
         let app = NSMenu()
         app.addItem(withTitle: "About Hover", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        if let title = updateTitle { app.addItem(withTitle: title, action: #selector(openUpdate), keyEquivalent: "") }
+        if Updater.available { app.addItem(withTitle: updateTitle, action: #selector(update), keyEquivalent: "") }
         app.addItem(.separator())
         app.addItem(withTitle: "Type a Request", action: #selector(openBar), keyEquivalent: "n")
         addWindowControls(to: app)
@@ -851,9 +852,9 @@ import DiveKit
     @objc func openSettings() { SetupWindowController.shared.showSettings(tab: .permissions) }
     @objc func openVault() { SetupWindowController.shared.showSettings(tab: .vault) }
 
-    /// The menu line for a newer Hover, when there is one; it opens the release's page in the browser.
-    var updateTitle: String? { updates.update.map { "Update Available: Hover \($0.version)" } }
-    @objc func openUpdate() { if let page = updates.update?.page { NSWorkspace.shared.open(page) } }
+    /// The menu line about updates, in a build that has them.
+    var updateTitle: String { updates.ready.map { "Restart to Update to Hover \($0)" } ?? "Check for Updates…" }
+    @objc func update() { if updates.ready == nil { updates.check() } else { updates.restart() } }
 
     // MARK: Keyboard shortcuts
 
