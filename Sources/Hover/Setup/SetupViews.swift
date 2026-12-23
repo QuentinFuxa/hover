@@ -217,16 +217,16 @@ struct TermsPage: View {
     @Environment(\.palette) private var p
     private let facts = [
         (
-            "rectangle.dashed.badge.record", "Your screen and your requests",
-            "When you type or say something, Hover sends your words, and images and text from your screen, to H’s servers. H deletes the images once processed and the rest after 30 days, or 90 days outside the European Economic Area. H does not train on your data."
+            "rectangle.dashed.badge.record", "Screen and requests",
+            "When you type or speak, your words, screen images and screen text are sent to H’s servers. Images are deleted once processed, the rest after 30 days (90 outside the EEA). No training on your data."
         ),
         (
-            "mic", "Your voice",
-            "With an ElevenLabs or Gradium account, your voice goes to that company and its privacy policy applies. With the voice model on this Mac, it stays here. The microphone also hears people near you."
+            "mic", "Voice",
+            "ElevenLabs or Gradium: audio goes to them, under their privacy policy. On-device model: audio stays on your Mac. The mic can hear people nearby."
         ),
         (
-            "laptopcomputer", "On this Mac, and updates",
-            "Your keys are saved on this Mac. So are Hover’s logs: timings and events, not your words or screenshots. When it opens, then once a day, Hover asks GitHub for its latest version, so GitHub sees your IP address, unless you turn this off in Settings."
+            "laptopcomputer", "On your Mac",
+            "Keys and logs stay here. Logs never include your words or screenshots. Hover checks GitHub for updates at launch and daily, which shares your IP. You can turn this off in Settings."
         ),
     ]
 
