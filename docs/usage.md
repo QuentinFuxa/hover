@@ -4,7 +4,7 @@
 
 ## First launch
 
-The [0.1.5 preview](https://github.com/hcompai/hover/releases/tag/v0.1.5-preview)
+The [0.1.6 preview](https://github.com/hcompai/hover/releases/tag/v0.1.6-preview)
 requires an Apple Silicon Mac running macOS 14 or later.
 
 1. Drag Hover into Applications if you installed from the DMG. The app is signed by H and
