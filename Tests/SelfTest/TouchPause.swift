@@ -32,8 +32,8 @@ import Foundation
     func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
     check(
-        [nil, "off", "0", "NO"].allSatisfy { TouchPause.Mode($0) == .off } && ["on", "YES", "1"].allSatisfy { TouchPause.Mode($0) == .movement }
-            && TouchPause.Mode("touch") == .contact, "off unless the user turns it on")
+        ["off", "0", "NO"].allSatisfy { TouchPause.Mode($0) == .off } && [nil, "on", "YES", "1"].allSatisfy { TouchPause.Mode($0) == .movement }
+            && TouchPause.Mode("touch") == .contact, "on unless the user turns it off")
 
     /// An agent at work, its user's pauses short.
     func working(_ mode: TouchPause.Mode = .movement, quiet: Double = 0.3) -> Agent {

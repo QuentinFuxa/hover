@@ -4977,7 +4977,7 @@ import ImageIO
         if busy, executor.background == nil, !backgroundActive { executor.userInterrupted = true }
     }
 
-    /// With `touchPauses`, the user's hand stops the task. Not before they have finished asking for it, and not a modifier
+    /// Unless `touchPauses` is off, the user's hand stops the task. Not before they have finished asking for it, and not a modifier
     /// alone, which may be Hover's own shortcut (⌃H): it only makes a pause last.
     private func takeOver(by type: NSEvent.EventType) {
         guard busy, gate == nil || gate?.open == true, executor.background == nil, !backgroundActive, backgroundTurn == nil,

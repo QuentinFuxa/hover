@@ -43,8 +43,8 @@ A model that misreads a screen or clicks the wrong thing with no attacker involv
   keep sensitive content out of view.
 - **Actions.** Hover asks, and waits for your yes, before what it recognises as sending, deleting, buying, publishing,
   sharing, installing or calling, and before a click or key it could not judge. An order also needs your yes to the total
-  it read to you. Recognition is not perfect ([limits](docs/guardrails.md#limits)). Your own click or key interrupts a
-  task, and **Esc** twice stops it.
+  it read to you. Recognition is not perfect ([limits](docs/guardrails.md#limits)). Moving the pointer, scrolling,
+  clicking or typing pauses a task on your screen, and **Esc** twice stops it.
 - **Instructions on screen.** Hover is built to follow your request, not text it reads on a page. This protection is
   not complete: a page or message can still mislead the model. Supervise tasks, above all on content you do not trust.
 - **Links.** Any page or app can open a `hover://` link. By default a link can only offer a task, which you read in

@@ -66,7 +66,7 @@ public enum InkEvent: Sendable {
 
     /// The user's hand stops the task (`touchPauses`).
     let pause: TouchPause
-    /// The user's input during a task: with `touchPauses`, Hover stops now.
+    /// The user's input during a task: unless `touchPauses` is off, Hover stops now.
     func takeOver(moving: Bool) {
         let before = pause.paused
         guard pause.touched(moving: moving) else { return }

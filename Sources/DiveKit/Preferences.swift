@@ -90,8 +90,8 @@ public enum Preferences {
     /// Do not click if the target changed since Holo's screenshot
     public static var clickGuard: Bool { store.object(forKey: "clickGuard") as? Bool ?? true }
 
-    /// Taking the trackpad, the mouse or the keys pauses the task until you let go: `on`, or `touch` for a still finger too.
-    /// Off, it only delays the next action
+    /// Taking the trackpad, the mouse or the keys pauses the task until you let go, unless this is `off`: then it only
+    /// delays the next action. `touch`: a still finger pauses it too
     public static var touchPauses: String? { store.string(forKey: "touchPauses") }
 
     /// Seconds without your input before a paused task goes on
