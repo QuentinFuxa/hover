@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag of the draft release, such as v0.1.6-preview (empty = only build and notarize)
+        description: Tag of the draft release, such as v0.1.7 (empty = only build and notarize)
         type: string
 permissions:
   contents: read
@@ -52,6 +52,7 @@ jobs:
       - name: Build, sign and notarize Hover.dmg
         env:
           HOVER_NOTARY_PROFILE: hover-notary
+          HOVER_TAG: ${{ inputs.tag }}
         run: HOVER_SDK="$(xcrun --show-sdk-path)" scripts/dmg.sh
       - name: Check that the tag is the version of the app
         if: inputs.tag != ''
@@ -63,7 +64,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Hover.dmg
-          path: dist/Hover.dmg
+          path: |
+            dist/Hover.dmg
+            dist/appcast.xml
           if-no-files-found: error
           retention-days: 14
   draft:
@@ -86,4 +89,4 @@ jobs:
           VERSION=${TAG#v}
           PRERELEASE=()
           case "$VERSION" in *-*) PRERELEASE=(--prerelease) ;; esac
-          gh release create "$TAG" Hover.dmg --draft "${PRERELEASE[@]}" --target "$GITHUB_SHA" --title "Hover ${VERSION/-/ }"
+          gh release create "$TAG" Hover.dmg appcast.xml --draft "${PRERELEASE[@]}" --target "$GITHUB_SHA" --title "Hover ${VERSION/-/ }"

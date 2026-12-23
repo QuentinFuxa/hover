@@ -63,7 +63,7 @@ extension AppDelegate {
             line("Vault…", #selector(openVault)),
             line("Settings…", #selector(openSettings)),
         ]
-        if let title = updateTitle { out.append(line(title, #selector(openUpdate))) }
+        if Updater.available { out.append(line(updateTitle, #selector(update))) }
         out.append(.separator())
         let quit = NSMenuItem(title: "Quit Hover", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         quit.target = NSApp

@@ -1,10 +1,11 @@
 #!/bin/bash
-# Build dist/Hover.dmg: the app (signed like scripts/build.sh, no key or local file inside) in a
+# Build dist/Hover.dmg and dist/appcast.xml, which tells the installed Hovers about it. The DMG: the app (signed like scripts/build.sh, no key or local file inside) in a
 # drag-to-Applications window. The app saves keys in the user's Vault after installation.
 #   scripts/dmg.sh
 # For a release, with the Developer ID certificate in the keychain and the notary key saved once with
 # `xcrun notarytool store-credentials hover-notary`:
 #   HOVER_SIGN_IDENTITY="Developer ID Application: …" HOVER_NOTARY_PROFILE=hover-notary scripts/dmg.sh
+# HOVER_TAG is the tag of the release, when it is not v and the version.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -n "${HOVER_NOTARY_PROFILE:-}" ] && [[ "${HOVER_SIGN_IDENTITY:-}" != "Developer ID Application"* ]]; then
@@ -33,4 +34,22 @@ if [ -n "${HOVER_NOTARY_PROFILE:-}" ]; then
   xcrun stapler staple dist/Hover.dmg   # fails if Apple refused the build
   spctl --assess --type open --context context:primary-signature --verbose dist/Hover.dmg
 fi
+# Last: stapling changes the size of the DMG.
+RELEASE=https://github.com/hcompai/hover/releases
+TAG=${HOVER_TAG:-v$VERSION}
+cat > dist/appcast.xml <<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+  <title>Hover</title>
+  <item>
+    <title>Hover $VERSION</title>
+    <link>$RELEASE/tag/$TAG</link>
+    <sparkle:version>$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")</sparkle:version>
+    <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")</sparkle:minimumSystemVersion>
+    <enclosure url="$RELEASE/download/$TAG/Hover.dmg" length="$(stat -f %z dist/Hover.dmg)" type="application/octet-stream"/>
+  </item>
+</channel></rss>
+XML
+xmllint --noout dist/appcast.xml
 echo "Built dist/Hover.dmg (Hover $VERSION, $(du -h dist/Hover.dmg | cut -f1))"

@@ -71,10 +71,13 @@ The packaging script checks for bundled `.env` files and likely API keys before 
 Every build uses the hardened runtime with the entitlements in `Resources/Hover.entitlements`.
 To release, raise the version in `scripts/build.sh`, merge it, then run the **Release** workflow on `main` with
 the new tag. It signs and notarizes `Hover.dmg` and drafts a release: write its notes and publish it.
-Without a tag, the workflow only keeps the notarized `Hover.dmg` in its artifacts.
+Publishing it is what sends the update: every Hover from 0.1.7 on reads `appcast.xml` in the latest release, then installs its
+`Hover.dmg` ([Sparkle](https://sparkle-project.org)). Keep both files in the release. A tag with a dash, such as `v0.1.8-preview`, makes a
+pre-release: nobody is updated to it.
+Without a tag, the workflow only keeps the notarized `Hover.dmg` and its `appcast.xml` in its artifacts.
 
 ```bash
-gh workflow run release.yml --ref main -f tag=v0.1.6-preview
+gh workflow run release.yml --ref main -f tag=v0.1.7
 ```
 
 The certificate and the notary key are secrets of the `release` environment, which only `main` can use:
@@ -91,7 +94,8 @@ HOVER_SIGN_IDENTITY="Developer ID Application: …" HOVER_NOTARY_PROFILE=hover-n
 The first packaged build downloads the official Apple Silicon ElevenLabs CLI. The build verifies
 the pinned archive against its SHA-256 digest, includes its MIT license and signs the helper before
 signing Hover. Use `HOVER_NO_ELEVENLABS_CLI=1 scripts/build.sh` for an offline build
-with manual speech keys. Swift compilation and offline tests require no CLI download.
+with manual speech keys. Swift compilation and offline tests require no CLI download. The first build also downloads
+Sparkle, checked in the same way (`scripts/sparkle.sh`). A build that H does not sign has no update feed: it never replaces itself.
 
 The CLI runs with an isolated home directory and no inherited credentials. Its session lives in
 the Vault between calls. During login and refresh, the CLI uses a private temporary directory

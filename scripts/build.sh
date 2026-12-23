@@ -48,6 +48,9 @@ if ! LOG=$(scripts/compile.sh "$CONFIG" 2>&1); then
   echo "build failed" >&2; exit 1
 fi
 [ -x "$BIN" ] || { echo "build failed: no binary" >&2; exit 1; }
+# Where Hover looks for a newer version: only in a build H signs, so a build from the source never replaces itself.
+case "$IDENTITY" in "Developer ID Application"*) FEED=https://github.com/hcompai/hover/releases/latest/download/appcast.xml ;; *) FEED= ;; esac
+FEED=${HOVER_FEED_URL-$FEED}
 GIT_REV=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
 git diff --quiet HEAD 2>/dev/null || GIT_REV="$GIT_REV-dirty"
 
@@ -61,6 +64,9 @@ if [ "${HOVER_NO_ELEVENLABS_CLI:-}" != 1 ]; then
   bash scripts/elevenlabs.sh "$C"
   codesign "${SIGN[@]}" --identifier "$BUNDLE_ID.elevenlabs" "$C/Helpers/elevenlabs"
 fi
+scripts/sparkle.sh "$C" >/dev/null
+SPARKLE=$C/Frameworks/Sparkle.framework
+for part in "$SPARKLE/Versions/B/Autoupdate" "$SPARKLE/Versions/B/Updater.app" "$SPARKLE"; do codesign "${SIGN[@]}" "$part"; done
 mkdir -p "$C/Resources/Fonts" && cp Resources/Fonts/* "$C/Resources/Fonts/"
 mkdir -p "$C/Resources/Legal" && cp Resources/Legal/*.md "$C/Resources/Legal/"
 if [ ! -f build/Hover.icns ] || [ Resources/HoverIcon.png -nt build/Hover.icns ]; then
@@ -81,7 +87,7 @@ cat > "$C/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Hover</string>
   <key>CFBundleIconFile</key><string>Hover.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.6 ($GIT_REV)</string>
+  <key>CFBundleShortVersionString</key><string>0.1.7 ($GIT_REV)</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
   <key>LSMinimumSystemVersion</key><string>${HOVER_MACOS:-14.0}</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -90,6 +96,7 @@ cat > "$C/Info.plist" <<PLIST
   <key>NSAppleEventsUsageDescription</key><string>Hover works on the spreadsheet or the files you ask it about.</string>
   <key>NSScreenCaptureUsageDescription</key><string>Hover looks at your screen to operate your Mac for you.</string>
 $([ -n "$BRANCH" ] && echo "  <key>HoverBranch</key><string>$BRANCH</string>")
+$([ -n "$FEED" ] && echo "  <key>SUFeedURL</key><string>$FEED</string>")
 $([ -z "$PREVIEW" ] && cat <<URLS
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>$BUNDLE_ID</string>
@@ -101,7 +108,14 @@ URLS
 PLIST
 # Readable and runnable by any user whatever the umask: owner-only files make another Mac call the app damaged.
 chmod -R u+rwX,go+rX-w "$APP"
-codesign "${SIGN[@]}" --entitlements Resources/Hover.entitlements --identifier "$BUNDLE_ID" "$APP"
+# The hardened runtime loads a framework of the same Apple team only. A local or ad hoc identity has no team.
+ENTITLEMENTS=Resources/Hover.entitlements
+if [ "$(codesign -dv "$SPARKLE" 2>&1 | sed -n 's/^TeamIdentifier=//p')" = "not set" ]; then
+  ENTITLEMENTS=build/local.entitlements
+  cp Resources/Hover.entitlements "$ENTITLEMENTS"
+  /usr/libexec/PlistBuddy -c 'Add :com.apple.security.cs.disable-library-validation bool true' "$ENTITLEMENTS"
+fi
+codesign "${SIGN[@]}" --entitlements "$ENTITLEMENTS" --identifier "$BUNDLE_ID" "$APP"
 codesign --verify --strict "$APP" 2>/dev/null || [ "$IDENTITY" != "-" ]   # a local identity is not trusted for --verify; TCC only needs it stable
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 # Registered with Launch Services (for hover:// links) unless it is a preview or a package build.

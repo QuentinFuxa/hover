@@ -8,7 +8,7 @@
 Hover uses Holo models to answer questions about your screen, click and type.</p>
 
 <p align="center">
-  <a href="https://github.com/hcompai/hover/releases/tag/v0.1.6-preview"><strong>Download v0.1.6 preview</strong></a> ·
+  <a href="https://github.com/hcompai/hover/releases/latest"><strong>Download Hover</strong></a> ·
   <a href="docs/usage.md">User guide</a> ·
   <a href="docs/development.md">Build from source</a>
 </p>
@@ -17,7 +17,7 @@ Hover uses Holo models to answer questions about your screen, click and type.</p
 
 You need an **Apple Silicon Mac running macOS 14 or later** and an [H account](https://platform.hcompany.ai) with access to H Models.
 
-1. **Install Hover.** Open [Hover.dmg](https://github.com/hcompai/hover/releases/download/v0.1.6-preview/Hover.dmg) and drag Hover into Applications.
+1. **Install Hover.** Open [Hover.dmg](https://github.com/hcompai/hover/releases/latest/download/Hover.dmg) and drag Hover into Applications.
    Coming from HoloPrime? [Quit and delete it first](docs/usage.md#first-launch).
 2. **Grant access.** Allow Accessibility, Screen Recording and Microphone during setup. Reopen the app when prompted.
 3. **Connect your H account.** Choose **Sign in with H** in **Account** and continue with Google in your browser. Hover saves a dedicated key on your Mac. To use an existing key, choose **Advanced**.
@@ -142,7 +142,7 @@ to reset a preference. See [Preferences.swift](Sources/DiveKit/Preferences.swift
 | `hiddenSites -array SITE …` | 69 password, bank, tax and health record sites | Websites whose browser window is left out of every screenshot, subdomains included (also in the menu) |
 | `hidePrivateWindows -bool NO` | on | Leave private browser windows out of every screenshot (also in the menu) |
 | `hideNotifications -bool NO` | on | Leave notifications and desktop widgets out of every screenshot (also in the menu) |
-| `checkForUpdates -bool NO` | on | When Hover opens, then once a day, ask GitHub whether a newer version is published (also in Settings). The menus say so; nothing is installed |
+| `checkForUpdates -bool NO` | on | When Hover opens, then once a day, ask GitHub for a newer version, and install it when Hover quits (also in Settings) |
 | `logLevel off\|metrics\|debug` | `metrics` | Task logs in `~/Library/Logs/Hover/`. `debug`, or **Hover → Record Tasks on This Mac**, also keeps your words, Holo's answers and the screenshots, for 3 days |
 
 The `latency` event measures milliseconds from the end of your request to the first action.
@@ -183,7 +183,7 @@ See [speech options](docs/speech.md) for the local voice model, GPU Whisper and 
   background instruction is heard. Say “in the background” first to avoid this.
 - **Speech.** Parakeet transcribes on your Mac. Gradium and ElevenLabs receive the audio
   the voice filter accepts. Selecting `whisper-gpu` sends that audio to your configured Whisper server.
-- **Updates.** When it opens, then once a day, Hover asks GitHub for its latest version. Without an answer, it tries again an hour later. GitHub sees your IP address.
+- **Updates.** When it opens, then once a day, Hover asks GitHub for its latest version, and downloads it when it is newer. Without an answer, it tries again an hour later. GitHub sees your IP address.
 - **Logs.** Task logs stay on your Mac. By default they include timings, command names and errors.
   **Hover → Record Tasks on This Mac** also keeps your words, Holo's answers and the screenshots, for 3 days.
 

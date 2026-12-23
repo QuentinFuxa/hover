@@ -41,9 +41,12 @@ compile() {
 }
 
 compile DiveKit -parse-as-library -emit-library -static -o "$OUT/libDiveKit.a"
+SPARKLE=$(scripts/sparkle.sh)
 for target in Hover HoverBench; do
   # swiftc links again only when a file of the target changed: a change in DiveKit alone would leave the old binary.
   [ "$OUT/libDiveKit.a" -nt "$OUT/$target" ] && rm -f "$OUT/$target"
-  compile "$target" -emit-executable -I "$OUT/mods" -L "$OUT" -lDiveKit -o "$OUT/$target"
+  EXTRA=()
+  [ "$target" != Hover ] || EXTRA=(-F "$SPARKLE" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks)
+  compile "$target" ${EXTRA[@]+"${EXTRA[@]}"} -emit-executable -I "$OUT/mods" -L "$OUT" -lDiveKit -o "$OUT/$target"
 done
 echo "$OUT"
