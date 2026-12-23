@@ -183,7 +183,7 @@ See [speech options](docs/speech.md) for the local voice model, GPU Whisper and 
   background instruction is heard. Say “in the background” first to avoid this.
 - **Speech.** Parakeet transcribes on your Mac. Gradium and ElevenLabs receive the audio
   the voice filter accepts. Selecting `whisper-gpu` sends that audio to your configured Whisper server.
-- **Updates.** When it opens, then once a day, Hover asks GitHub for its latest version. GitHub sees your IP address.
+- **Updates.** When it opens, then once a day, Hover asks GitHub for its latest version. Without an answer, it tries again an hour later. GitHub sees your IP address.
 - **Logs.** Task logs stay on your Mac. By default they include timings, command names and errors.
   **Hover → Record Tasks on This Mac** also keeps your words, Holo's answers and the screenshots, for 3 days.
 
