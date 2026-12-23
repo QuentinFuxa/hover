@@ -22,7 +22,7 @@ public enum Terms {
     }
 
     /// The two documents, by their date, and the summary shown in setup. Change it with any of them: everyone is asked again.
-    static let version = "terms 2026-12-24, privacy 2026-12-24, summary 3"
+    static let version = "terms 2026-12-24, privacy 2026-12-24, summary 4"
 
     public static var accepted: Bool { covers(Preferences.terms) }
     public static func accept() { Preferences.terms = consent(at: Date(), after: Preferences.terms) }
