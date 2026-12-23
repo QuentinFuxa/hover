@@ -48,7 +48,8 @@ Setup offers [a voice model on your Mac](docs/speech.md#on-this-mac), which keep
 <details>
 <summary>Interruptions, click checks and replies</summary>
 
-- **Taking over.** Click or type to interrupt a pending action. Hover checks the screen again before continuing.
+- **Taking over.** Move the pointer, scroll, click or type, and the task pauses at once. Two seconds after you let go, Hover
+  looks at the screen again and goes on. What you say or type meanwhile corrects the task.
 - **It asks first.** Before anything that cannot be undone or that reaches other people (send, delete, buy, publish, share, install,
   accept, call, account settings), Hover stops, says what it is about to do and waits for your yes, however long it takes, even
   if you asked for it. No countdown, no setting. See [what asks and what does not](docs/guardrails.md). Just before any click, Hover also
@@ -119,7 +120,7 @@ to reset a preference. See [Preferences.swift](Sources/DiveKit/Preferences.swift
 | `whisperURL URL` | `http://127.0.0.1:18004/v1` | The GPU Whisper endpoint (OpenAI-compatible `/audio/transcriptions`) |
 | `judgeRisky -bool NO` | on | Holo says what a click or a key would do before it happens; off, Hover asks you each time it would have asked Holo |
 | `touchTolerance -float PT` | `30` | Trackpad movement in half a second that counts as taking over; less is a resting hand. `0`: any movement pauses the task |
-| `touchPauses on\|touch` | off | Moving, scrolling, clicking or typing stops Hover at once, a drag or a text under way included; it goes on when you let go, from a new look at the screen. `touch`: a finger that lands on the trackpad without moving does too (experimental) |
+| `touchPauses off\|touch` | on | Moving, scrolling, clicking or typing stops Hover at once, a drag or a text under way included; it goes on when you let go, from a new look at the screen. `off`: your input only delays the next action. `touch`: a finger that lands on the trackpad without moving does too (experimental) |
 | `touchResume -float S` | `2` | Seconds without your input before a task paused by `touchPauses` goes on |
 | `clickGuard -bool NO` | on | Do not click if the target changed since Holo's screenshot |
 | `liveCaptions -bool YES` | off | Show each word heard and each step in the orb's capsule, as **Hover → Show Live Captions**, instead of “Listening” and “Working” |

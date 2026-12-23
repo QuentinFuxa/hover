@@ -72,15 +72,14 @@ Hover asks GitHub when it opens, then once a day. To stop this, turn off **Check
 ⌘⇧. is ⌘ and ⇧ with the key that types “.” on your keyboard layout; on a French keyboard, the key marked “;” and “.”.
 Hover follows a change of layout. While a task runs, the place of “.” on a US keyboard works too.
 
-The orb says one thing at a time: nothing when Hover is off, “Listening”, “Working”, or “Waiting for you” when Hover has
-asked something; the question stays until you answer. With the microphone off, the text field opens again once the
-question is written: type your answer and press Return. If you have typed or clicked in another app since your request,
+The orb says one thing at a time: nothing when Hover is off, “Listening”, “Working”, “Paused” while you use
+the trackpad, the mouse or the keys, or “Waiting for you” when Hover has asked something; the question stays until you
+answer. With the microphone off, the text field opens again once the question is written: type your answer and press Return. If you have typed or clicked in another app since your request,
 the field leaves the keyboard there: click it or press ⌃⌘H to answer. **Hover → Show Live Captions** shows each word heard and each step instead.
 
 Click the orb to see the request in progress or to quit Hover, right-click it for the menu of the menu bar’s arrow. Correct a running task by saying “No, the other window”
 or say “Stop” to cancel. Ask a question such as “Where are you at?” and the answer shows in the caption while the task
-carries on. A click or key press interrupts a pending action and prompts a fresh look
-at the screen. Check the result before retrying an edit.
+carries on. Moving the pointer, scrolling, clicking or typing pauses it (below). Check the result before retrying an edit.
 
 Before it sends, deletes, buys, publishes or shares something, Hover asks and waits: say “yes” or “no”, type it, or use the buttons
 next to the target. Other words correct the task. On your bank's site or in a password manager it asks you to do the next steps, and
@@ -92,11 +91,11 @@ Hover remembers the conversation while it listens, and for five minutes after a 
 When a CAPTCHA or a “verify you are human” page is in the way, Hover asks you to pass it and goes on by itself
 afterwards; it never ticks the box for you.
 
-To make your hand pause the whole task, run `defaults write io.holodive.agent touchPauses on` and start a new task. Moving
-the pointer, scrolling, clicking or typing then stops Hover at once: a drag is dropped where it is, a text stops where it is,
-no key or button stays down. The orb shows “Paused”. Two seconds after your last movement, Hover looks at the screen again and goes
+Your hand pauses the task. Moving the pointer, scrolling, clicking or typing stops Hover at once: a drag is dropped where
+it is, a text stops where it is, no key or button stays down. The orb shows “Paused”. Two seconds after your last movement, Hover looks at the screen again and goes
 on. A question before a risky action is never answered by a pause. Press Esc twice to stop for good. A hand that rests
 on the trackpad does not pause anything. Background work, which leaves you the pointer, does not pause.
+To have your input only delay the next action instead, run `defaults write io.holodive.agent touchPauses off` and start a new task.
 
 Say “Set the volume to 30%”, “A bit louder” or “Mute the sound”: Hover changes the Mac’s volume directly, without opening
 Control Center, and says the level it reads back. If the volume of your screen or audio interface can only be changed

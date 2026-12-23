@@ -1,10 +1,10 @@
 import AppKit
 
-/// "When I touch the pad, it pauses": with `touchPauses`, taking the trackpad, the mouse or the keys stops Hover at once.
+/// "When I touch the pad, it pauses": unless `touchPauses` is off, taking the trackpad, the mouse or the keys stops Hover at once.
 /// It goes on by itself once they have been left alone for `quiet` seconds, from a new look at the screen: what Holo had
 /// chosen before is not done. A pause answers nothing: a question or a countdown still needs its own yes.
 ///
-/// Off (the default), the user's input delays the next action and skips the rest of the one under way (`Executor.waitForQuiet`).
+/// Off, the user's input delays the next action and skips the rest of the one under way (`Executor.waitForQuiet`).
 @MainActor final class TouchPause {
     enum Mode: Equatable {
         case off
@@ -13,11 +13,12 @@ import AppKit
         /// Also a finger that lands on the trackpad and stays still (`FingerTap`).
         case contact
 
+        /// On unless the user turned it off.
         init(_ setting: String?) {
             switch setting?.lowercased() {
             case "touch": self = .contact
-            case "1", "yes", "true", "on": self = .movement
-            default: self = .off
+            case "0", "no", "false", "off": self = .off
+            default: self = .movement
             }
         }
     }
