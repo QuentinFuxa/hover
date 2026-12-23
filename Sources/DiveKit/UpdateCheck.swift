@@ -42,7 +42,8 @@ import Foundation
         self.send = send
     }
 
-    /// Checks now, then about once a day. The timer stands still while the Mac sleeps: it looks at the clock every hour.
+    /// Checks now, then about once a day, or an hour after a check that failed. The timer stands still while the Mac sleeps:
+    /// it looks at the clock every hour.
     public func start() {
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
@@ -65,7 +66,11 @@ import Foundation
         }
         guard let current, Self.isDue(last: checkedAt, now: now) else { return }
         checkedAt = now
-        guard let (answer, status) = try? await send(Self.request), status == 200, allowed else { return }
+        guard let (answer, status) = try? await send(Self.request), status == 200 else {
+            checkedAt = nil  // no answer: the next hourly look asks again, instead of the next day
+            return
+        }
+        guard allowed else { return }
         update = Self.newer(than: current, in: answer)
     }
 

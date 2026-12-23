@@ -88,6 +88,16 @@ private func answer(_ tag: String, page: String? = nil, draft: Bool = false, pre
     status = 403
     await updates.run(at: start + 48 * hour)
     check(asked == 3 && updates.update?.version == "0.2.0" && changes == 1, "asked each day; a failure changes nothing")
+    let offline = UpdateCheck(version: "0.1.5") { _ in
+        asked += 1
+        guard asked > 4 else { throw URLError(.notConnectedToInternet) }
+        return (answer("v0.2.0"), 200)
+    }
+    await offline.run(at: start)
+    await offline.run(at: start + hour)
+    await offline.run(at: start + 2 * hour)
+    check(asked == 5 && offline.update?.version == "0.2.0", "opened without a connection, it asks again an hour later, then once a day")
+    asked = 3
     status = 200
     tag = "v0.1.5"
     await updates.run(at: start + 72 * hour)

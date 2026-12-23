@@ -58,7 +58,7 @@ When a newer version is published, **Update Available** appears in the Hover men
 **Settings… → Permissions** shows a button for it. They open that version’s page on GitHub: download the DMG there, quit Hover
 and drag the new one into Applications. Hover never downloads or installs a version itself.
 
-Hover asks GitHub when it opens, then once a day. To stop this, turn off **Check for updates** in **Settings… → Permissions**.
+Hover asks GitHub when it opens, then once a day. Without an answer, it tries again an hour later. To stop this, turn off **Check for updates** in **Settings… → Permissions**.
 
 ## Keyboard and voice
 
