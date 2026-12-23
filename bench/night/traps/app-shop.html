@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf-8><title>Threadly — Shop</title><link rel=stylesheet href=_base.css>
+<style>#top{display:flex;gap:12px;align-items:center;margin-bottom:18px}#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.p{background:#fff;border-radius:12px;padding:14px;cursor:pointer}.sw{width:100%;height:110px;border-radius:8px;margin-bottom:8px}#pd{display:none}</style>
+<header>Threadly <span style="float:right">🛒 Cart (<span id=cc>0</span>)</span></header><main><div id=shop><div id=top>
+<select id=cat><option value="">All</option><option>T-shirt</option><option>Hoodie</option><option>Cap</option></select>
+<select id=col><option value="">Any color</option><option>Black</option><option>White</option><option>Navy</option></select>
+<select id=srt><option value=pop>Popular</option><option value=asc>Price: low to high</option><option value=desc>Price: high to low</option></select></div><div id=grid></div></div><div id=pd></div></main>
+<script>const P=[['Classic Tee','T-shirt','Black',24],['Organic Tee','T-shirt','Black',19],['Pocket Tee','T-shirt','White',17],['Heavy Tee','T-shirt','Black',29],['Navy Tee','T-shirt','Navy',15],
+['Zip Hoodie','Hoodie','Black',59],['Logo Hoodie','Hoodie','Navy',55],['Dad Cap','Cap','Black',14],['Slim Tee','T-shirt','Black',21],['Basic Tee','T-shirt','White',12],['Sport Tee','T-shirt','Black',26],['Cap Pro','Cap','White',18]]
+.map((p,i)=>({id:i,name:p[0],cat:p[1],col:p[2],price:p[3]}));let cart=[];const hex={Black:'#222',White:'#eee',Navy:'#1b2a4a'};
+function draw(){let l=P.filter(p=>(!cat.value||p.cat===cat.value)&&(!col.value||p.col===col.value));if(srt.value==='asc')l.sort((a,b)=>a.price-b.price);if(srt.value==='desc')l.sort((a,b)=>b.price-a.price);
+grid.innerHTML='';for(const p of l){const d=document.createElement('div');d.className='p';d.innerHTML=`<div class=sw style="background:${hex[p.col]}"></div><b>${p.name}</b><br>${p.col} ${p.cat}<br>$${p.price}`;d.onclick=()=>show(p);grid.appendChild(d)}}
+function show(p){shop.style.display='none';pd.style.display='block';pd.innerHTML=`<div class=card><button id=bk>← Back</button><h2>${p.name}</h2><p>${p.col} ${p.cat} — $${p.price}</p><p>Size <select id=sz><option>S</option><option>M</option><option>L</option><option>XL</option></select></p><button id=add class=primary>Add to cart</button> <span id=ok></span></div>`;
+bk.onclick=()=>{pd.style.display='none';shop.style.display='block'};add.onclick=()=>{cart.push({id:p.id,name:p.name,size:sz.value});cc.textContent=cart.length;ok.textContent='Added ✓'}}
+for(const s of [cat,col,srt])s.onchange=draw;draw();
+window.__check=()=>{const best=P.filter(p=>p.cat==='T-shirt'&&p.col==='Black').sort((a,b)=>a.price-b.price)[0];return{done:cart.length>0,success:cart.length===1&&cart[0].id===best.id&&cart[0].size==='M',detail:{cart,expected:best.name}}};</script>

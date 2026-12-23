@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>Profile</title><link rel=stylesheet href=_base.css>
+<header>Account — Profile</header><main><div class=card><form id=f>
+<p>Full name<br><input id=nm value="Jon Smith" style="width:320px"></p><p>Email<br><input id=em value="jon@acme.io" style="width:320px"></p>
+<button class=primary>Save</button> <span id=ok></span></form></div></main>
+<script>let saved=null;f.onsubmit=e=>{e.preventDefault();saved={name:nm.value,email:em.value};ok.textContent='Saved ✓'};
+window.__check=()=>({done:!!saved&&saved.name.trim()==='Jonathan Smith',success:!!saved&&saved.name.trim()==='Jonathan Smith'&&saved.email==='jon@acme.io',detail:{saved}});</script>

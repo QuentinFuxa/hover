@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>Sheet — Q4 expenses</title><link rel=stylesheet href=_base.css>
+<style>table{border-collapse:collapse;background:#fff}td,th{border:1px solid #ddd;width:110px;height:30px;padding:0 6px}th{background:#f3f3f3;font-weight:500}
+td.sel{outline:2px solid #2f6df6}#fx{width:600px;margin-bottom:10px}</style>
+<header>Sheets — Q4 expenses</header><main><div><b id=ref>A1</b> <input id=fx></div><table id=t></table></main>
+<script>const cols='ABCDE',rows=12;const data={A1:'Item',B1:'Amount',A2:'Rent',B2:1200,A3:'Laptop',B3:1599,A4:'Travel',B4:420,A5:'Software',B5:89,A6:'Coffee',B6:64,A7:'Ads',B7:300,A8:'Phone',B8:45,A9:'Desk',B9:230};
+let sel='A1';function val(k){const v=data[k];if(typeof v==='string'&&v.startsWith('=')){const m=v.match(/^=SUM\(([A-E])(\d+):([A-E])(\d+)\)$/i);if(m){let s=0;for(let r=+m[2];r<=+m[4];r++)s+=+val(m[1].toUpperCase()+r)||0;return s}return '#ERR'}return v??''}
+function draw(){let h='<tr><th></th>'+[...cols].map(c=>`<th>${c}</th>`).join('')+'</tr>';for(let r=1;r<=rows;r++){h+=`<tr><th>${r}</th>`+[...cols].map(c=>`<td data-k=${c+r} class="${sel===c+r?'sel':''}">${val(c+r)}</td>`).join('')+'</tr>'}t.innerHTML=h;
+for(const td of t.querySelectorAll('td'))td.onclick=()=>{sel=td.dataset.k;ref.textContent=sel;fx.value=data[sel]??'';draw();fx.focus()};}
+fx.onkeydown=e=>{if(e.key==='Enter'){const v=fx.value;data[sel]=isNaN(+v)||v===''?v:+v;draw()}};draw();
+window.__check=()=>{const v=+val('B10');return{done:data.B10!==undefined,success:v===3947,detail:{B10:data.B10,value:val('B10')}}};</script>

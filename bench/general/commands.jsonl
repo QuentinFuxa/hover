@@ -1,0 +1,40 @@
+{"id":"search-03","commands":[["type Dune (2021)"],["click 456,251"],["replacetext Dune (2021)"],["click 799,251"],[]]}
+{"id":"video-01","commands":[["click 157,338"],["click 89,709"],[]]}
+{"id":"research-01","commands":[["click 158,338"],["click 89,709"],["click 842,44"],["type Paul Atreides"],["click 454,235"],["type Paul Atreides"],["click 891,235"],["click 169,388"],[]]}
+{"id":"chess-01","commands":[["click 404,700"],["click 404,493"],[]]}
+{"id":"maps-01","commands":[["scroll 475,301 up 1"],["scroll 475,301 up 1"],[]]}
+{"id":"chess-02","commands":[["click 464,700"],["click 464,435"],[]]}
+{"id":"maps-05","commands":[["move 166,520","scroll 800"],["move 166,520","scroll 800"],["click 88,770"],[]]}
+{"id":"correction-02","commands":[["type New York"],["click 456,251"],["type New York"],["type R&B live"],["click 799,251"],[]]}
+{"id":"search-04","commands":[["type São Paulo"],["click 456,251"],["replacetext São Paulo"],["click 799,251"],["click 808,516"],[]]}
+{"id":"form-03","commands":[["type Alex Nguyen West"],["click 498,291"],["type Alex Nguyen West"],["click 498,575"],["type Meet at 16:00"],["press cmd+a"],["type Meet at 16:00"],[]]}
+{"id":"scroll-02","commands":[["move 625,500","scroll -800"],["move 625,500","scroll -800"],["click 360,324"],[]]}
+{"id":"gallery-03","commands":[["click 158,342"],["click 840,342"],["click 613,650"],[]]}
+{"id":"calendar-01","commands":[["click 227,285"],["type Sam Lee walk"],["click 380,645"],[]]}
+{"id":"settings-01","commands":[["click 800,264"],[]]}
+{"id":"files-03","commands":[["click 105,395"],[]]}
+{"id":"board-01","commands":[["drag 192,306 499,565"],[]]}
+{"id":"compare-01","commands":[["click 560,234"],["click 898,314"],[]]}
+{"id":"read-01","commands":[[]]}
+{"id":"dialog-01","commands":[["click 910,234"],["click 815,327"],["type Beacon 2"],["click 360,585"],[]]}
+{"id":"chess-05","commands":[["click 343,155"],["click 343,788"],[]]}
+{"id":"maps-07","commands":[["scroll 780,535 up 1"],["scroll 780,535 up 1"],["drag 785,530 625,495"],[]]}
+{"id":"chess-03","commands":[["drag 402,525 345,435"],[]]}
+{"id":"video-04","commands":[["click 840,339"],["click 380,708"],[]]}
+{"id":"maps-03","commands":[["drag 770,380 625,500"],["drag 628,500 625,500"],[]]}
+{"id":"chess-04","commands":[["click 343,165"],["click 582,165"],[]]}
+{"id":"chess-06","commands":[["click 460,438"],["click 343,778"],["click 160,525"],["click 343,778"],["click 460,438"],["click 343,778"],["click 460,438"],["click 343,778"],["click 460,438"],["click 343,778"]]}
+{"id":"maps-02","commands":[["scroll 625,492 down 2"],[]]}
+{"id":"chess-07","commands":[["click 403,709"],["click 403,493"],["click 525,788"],["click 462,581"],[]]}
+{"id":"video-07","commands":[["click 269,709"],["click 89,709"],[]]}
+{"id":"maps-04","commands":[["click 106,534"],["scroll 625,490 up 3"],[]]}
+{"id":"chess-08","commands":[["click 584,700"],["click 584,165"],[]]}
+{"id":"maps-08","commands":[["click 450,710"],[]]}
+{"id":"search-01","commands":[["type C++ books"],["click 458,250"],["type C++ books"],["click 799,250"],[]]}
+{"id":"search-05","commands":[["type  4K / 60 fps"],["click 456,251"],["appendtext  4K / 60 fps"],[]]}
+{"id":"research-10","commands":[["click 892,699"],["click 137,42"],["type Morpheus"],["click 461,224"],["type Morpheus"],["click 878,224"],["click 191,368"],[]]}
+{"id":"search-07","commands":[["type Parks & Rec"],["click 456,253"],["replacetext Parks & Rec"],["click 799,253"],["click 808,516"],[]]}
+{"id":"search-06","commands":[["type north-east route"]]}
+{"id":"search-11","commands":[["type New York"],["click 462,240"],["type New York"],["click 761,240"],[]]}
+{"id":"maps-06","commands":[["type Central Hall"],["click 166,150"],["type Central Hall"],["press return"],["click 166,222"],["scroll 625,492 up 2"],[]]}
+{"id":"search-20","commands":[["type vintage radio"],["click 452,240"],["type vintage radio"],["click 827,240"],["click 843,496"],[]]}

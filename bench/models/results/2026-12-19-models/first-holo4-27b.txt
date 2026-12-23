@@ -1,0 +1,8 @@
+model holo4-27b · thinking off · 1120x700 JPEG 61 KB · warm-up 1391 ms
+run 1: first byte  862 ms · first action  984 ms · total 1031 ms · in 4715 (cached 0) out 54 · click 483,297
+run 2: first byte  486 ms · first action  609 ms · total  656 ms · in 4715 (cached 3200) out 54 · click 483,297
+run 3: first byte  341 ms · first action  464 ms · total  512 ms · in 4715 (cached 3200) out 54 · click 483,297
+run 4: first byte  335 ms · first action  459 ms · total  505 ms · in 4715 (cached 3200) out 54 · click 483,297
+run 5: first byte  545 ms · first action  664 ms · total  714 ms · in 4715 (cached 0) out 54 · click 483,297
+run 6: first byte  614 ms · first action  647 ms · total  704 ms · in 4715 (cached 0) out 54 · click 483,297
+median: first action 647 ms · total 704 ms

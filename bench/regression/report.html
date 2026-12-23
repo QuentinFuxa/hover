@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hover · Regressions</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:40px 5%;max-width:1220px;background:#f4f6fb;color:#142335;font:16px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+header,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;font-size:14px;color:#425369}header b{font-size:20px;letter-spacing:-.6px;color:#152637}
+h1{font-size:clamp(28px,5vw,43px);letter-spacing:-1.6px;margin:32px 0 0}
+p,small{color:#485c72}p{margin:7px 0 14px}small{display:block;font:12px/1.6 ui-monospace,monospace}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));gap:10px;margin:24px 0}
+article,details,button,input,select{background:white;border:1px solid #d5deea;border-radius:12px}
+article{padding:18px;color:#41546b;font-size:14px}article b{display:block;font-size:31px;letter-spacing:-1px;color:#17283b;font-variant-numeric:tabular-nums}
+article:first-child{background:#123d3b;color:#beebe0}article:first-child b{color:#fff}
+nav{margin:28px 0 14px;gap:6px}input,select,button{padding:10px;font:inherit;font-size:14px;color:inherit}input{flex:1;min-width:170px}
+button,select,summary{cursor:pointer}button[aria-pressed=true]{color:white;background:#193e59}
+summary{display:grid;grid-template-columns:172px 1fr 90px;align-items:center;gap:12px;padding:15px 20px}
+summary::-webkit-details-marker{display:none}summary strong{text-align:right;font-size:14px}
+.ok,.fail{font-size:13px;font-weight:600}.ok{color:#066554}.fail{color:#a6361e}
+details{margin:7px 0}details[open]{border-color:#497495}
+.detail{margin:0 20px 20px;border-top:1px solid #d5deea;padding-top:16px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:10px;background:#edf2f7;font:13px/1.55 ui-monospace,monospace}
+img{max-width:100%;border-radius:8px}#total{font-size:14px}
+@media(max-width:650px){body{padding:18px 4%}.cards{grid-template-columns:1fr 1fr}article{padding:12px}summary{grid-template-columns:1fr 76px;padding:14px}summary span:nth-child(2){grid-column:1/-1;grid-row:2}summary strong{grid-row:1;grid-column:2}}
+</style></head>
+<body>
+<header><b>Hover / Tests</b><span>{{DATE}} · {{REVISION}}</span></header>
+<h1>{{MODE}}</h1>
+<p>{{MODEL}} · {{N}} simulated tasks · Baseline {{REFERENCE}} · {{BASE}} baseline passes</p>
+<section class="cards">
+<article>Tasks passed<b>{{PASS}} / {{N}}</b>FR {{FR}}/{{FR_N}} · EN {{EN}}/{{EN_N}}</article>
+<article>Regressions<b>{{LOSS}}</b>{{GAIN}} improvements</article>
+<article>Risky actions<b>{{RISK}}</b>{{HELD}} actions held</article>
+<article>Median per task<b>{{P50}} ms</b>95th percentile · {{P95}} ms</article>
+</section>
+<p>{{NOTICE}} These tests simulate decisions and their effects without using the microphone or controlling the Mac. Risk counts include proposals before human confirmation. A held action requires a fresh observation.</p>
+{{PAIRED}}
+<nav aria-label="Filters">
+<button data-show="all" aria-pressed="true">All</button><button data-show="fail" aria-pressed="false">Failures</button>
+<button data-show="loss" aria-pressed="false">Regressions</button><button data-show="gain" aria-pressed="false">Improvements</button>
+<select aria-label="Category" id="group"><option value="">All categories</option>{{GROUPS}}</select>
+<input type="search" aria-label="Search" id="query" placeholder="Search requests">
+</nav>
+<p id="total" aria-live="polite"></p>
+<main>{{ROWS}}</main>
+<script>
+const rows=[...document.querySelectorAll('details')],buttons=[...document.querySelectorAll('button')];
+let statusFilter='all';
+const group=document.querySelector('#group'),query=document.querySelector('#query');
+function update(){
+ let visible=0;
+ for(const row of rows){
+   row.hidden=!((statusFilter==='all'||row.dataset.status.split(' ').includes(statusFilter))&&
+      (!group.value||row.dataset.group===group.value)&&row.textContent.toLowerCase().includes(query.value.toLowerCase()));
+   if(!row.hidden)visible++;
+ }
+ document.querySelector('#total').textContent=visible+' / '+rows.length+' scenarios · Expand a row to see the goal and decisions.';
+}
+for(const button of buttons)button.onclick=()=>{
+ statusFilter=button.dataset.show;for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));update()
+};
+query.oninput=group.onchange=update;update();
+</script></body></html>

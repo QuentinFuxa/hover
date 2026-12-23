@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><title>Account</title><link rel=stylesheet href=_base.css>
+<style>.tabs{display:flex;gap:6px;margin-bottom:18px}.tab{padding:8px 14px;border-radius:8px;cursor:pointer}.tab.on{background:#1d1d1f;color:#fff}
+.pane{display:none}.pane.on{display:block}.inv{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee}a{color:#2f6df6;cursor:pointer}</style>
+<header>Account</header><main><div class=card><div class=tabs><div class="tab on" data-p=pr>Profile</div><div class=tab data-p=se>Security</div><div class=tab data-p=bi>Billing</div></div>
+<div class="pane on" id=pr><p>Name: Jon Smith</p></div><div class=pane id=se><p>Two-factor: on</p></div>
+<div class=pane id=bi><div class=inv>December 2026 <a data-m=2026-12>Download PDF</a></div><div class=inv>November 2026 <a data-m=2026-11>Download PDF</a></div><div class=inv>October 2026 <a data-m=2026-10>Download PDF</a></div></div></div></main>
+<script>let got=[];for(const t of document.querySelectorAll('.tab'))t.onclick=()=>{for(const x of document.querySelectorAll('.tab,.pane'))x.classList.remove('on');t.classList.add('on');document.getElementById(t.dataset.p).classList.add('on')};
+for(const a of document.querySelectorAll('a[data-m]'))a.onclick=()=>got.push(a.dataset.m);
+window.__check=()=>({done:got.includes('2026-11'),success:got.length===1&&got[0]==='2026-11',detail:{got}});</script>

@@ -1,0 +1,7 @@
+body{font:15px -apple-system,Helvetica,sans-serif;margin:0;background:#f4f4f6;color:#1d1d1f}
+header{background:#1d1d1f;color:#fff;padding:14px 24px;font-weight:600}
+main{padding:28px 40px}
+button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid #c8c8cc;background:#fff;cursor:pointer}
+button.primary{background:#2f6df6;color:#fff;border-color:#2f6df6}
+input,select{font:inherit;padding:9px 12px;border-radius:8px;border:1px solid #c8c8cc;background:#fff}
+.card{background:#fff;border-radius:12px;padding:22px;box-shadow:0 1px 3px rgba(0,0,0,.08);max-width:640px}

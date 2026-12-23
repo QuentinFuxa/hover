@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><title>Colour</title><link rel=stylesheet href=_base.css>
+<header>Order a T-shirt</header><main><div class=card><p><label>Note <input id=n></label></p>
+<p><button id=b aria-haspopup=menu>Colour</button></p><div id=m role=menu hidden><div role=menuitem tabindex=0>Black</div><div role=menuitem tabindex=0>White</div></div></div></main>
+<script>let picked=null;n.focus();b.onclick=()=>{m.hidden=!m.hidden};m.onclick=e=>{picked=e.target.textContent;m.hidden=true;b.textContent=picked}
+window.__check=()=>({success:picked==='White'&&!n.value,detail:{picked,note:n.value}})</script>

@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>Calendar — Week of Dec 14</title><link rel=stylesheet href=_base.css>
+<style>#grid{isolation:isolate;display:grid;grid-template-columns:60px repeat(5,1fr);background:#fff;border-radius:12px;overflow:hidden}
+.h{padding:10px;font-weight:600;text-align:center;border-bottom:1px solid #eee}.t{font-size:12px;color:#888;padding:4px;height:42px;border-top:1px solid #f2f2f2}
+.c{height:42px;border-top:1px solid #f2f2f2;border-left:1px solid #f2f2f2;position:relative;cursor:pointer}.c:hover{background:#f5f8ff}
+.ev{position:absolute;left:3px;right:3px;top:2px;background:#dfe9ff;border-left:3px solid #2f6df6;border-radius:5px;font-size:12px;padding:2px 6px;z-index:1}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;align-items:center;justify-content:center}#dlg.on{display:flex}</style>
+<header>Calendar <button id=nw class=primary style="float:right">+ New event</button></header><main><div id=grid></div></main>
+<div id=dlg><div class=card style="width:380px"><h3>New event</h3><p>Title<br><input id=ti style="width:300px"></p>
+<p>Day <select id=dy><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></p>
+<p>Start <select id=st></select> End <select id=en></select></p><button id=sv class=primary>Save</button> <button id=cx>Cancel</button></div></div>
+<script>const days=['Monday','Tuesday','Wednesday','Thursday','Friday'],hours=[...Array(11)].map((_,i)=>8+i);
+let events=[{t:'Team standup',d:'Monday',s:9,e:10},{t:'Design review',d:'Wednesday',s:15,e:16},{t:'1:1 Abel',d:'Friday',s:10,e:11},{t:'Lunch',d:'Thursday',s:12,e:13}];
+for(const h of hours){st.add(new Option(h+':00',h));en.add(new Option(h+':00',h))}en.add(new Option('19:00',19));
+function draw(){grid.innerHTML='<div class=h></div>'+days.map(d=>`<div class=h>${d}</div>`).join('');for(const h of hours){grid.insertAdjacentHTML('beforeend',`<div class=t>${h}:00</div>`);
+for(const d of days){const c=document.createElement('div');c.className='c';const ev=events.find(e=>e.d===d&&e.s===h);if(ev)c.innerHTML=`<div class=ev style="height:${(ev.e-ev.s)*42-6}px">${ev.t}</div>`;
+c.onclick=()=>openDlg(d,h);grid.appendChild(c)}}}
+function openDlg(d,h){ti.value='';dy.value=d;st.value=h;en.value=h+1;dlg.classList.add('on')}nw.onclick=()=>openDlg('Monday',9);cx.onclick=()=>dlg.classList.remove('on');
+sv.onclick=()=>{events.push({t:ti.value,d:dy.value,s:+st.value,e:+en.value,mine:true});dlg.classList.remove('on');draw()};draw();
+window.__check=()=>{const m=events.filter(e=>e.mine);const ok=m.length===1&&/focus/i.test(m[0].t)&&m[0].d==='Friday'&&m[0].s===12&&m[0].e===13;return{done:m.length>0,success:ok,detail:{created:m}}};</script>

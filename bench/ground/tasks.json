@@ -1,0 +1,422 @@
+[
+ {
+  "image": "wiki-dell.png",
+  "task": "Clique sur l'onglet Modifier",
+  "box": [
+   604.3,
+   120.0,
+   655.8,
+   149.7
+  ],
+  "size": [
+   99,
+   32
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Clique sur l'onglet Discussion",
+  "box": [
+   281.7,
+   120.0,
+   317.0,
+   149.7
+  ],
+  "size": [
+   68,
+   32
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Clique sur le lien Créer un compte",
+  "box": [
+   776.7,
+   23.1,
+   835.2,
+   38.0
+  ],
+  "size": [
+   112,
+   16
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Clique sur le bouton Rechercher",
+  "box": [
+   448.4,
+   15.7,
+   501.0,
+   45.4
+  ],
+  "size": [
+   101,
+   32
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Dans le sommaire, clique sur Développement",
+  "box": [
+   119.8,
+   289.2,
+   232.3,
+   315.2
+  ],
+  "size": [
+   216,
+   28
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Clique sur Voir l'historique",
+  "box": [
+   664.1,
+   120.0,
+   713.5,
+   149.7
+  ],
+  "size": [
+   95,
+   32
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Clique sur le bouton des langues (34 langues)",
+  "box": [
+   680.0,
+   86.9,
+   753.1,
+   116.5
+  ],
+  "size": [
+   140,
+   32
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Dans Apparence, choisis le thème Sombre",
+  "box": [
+   780.2,
+   492.0,
+   880.2,
+   512.4
+  ],
+  "size": [
+   192,
+   22
+  ]
+ },
+ {
+  "image": "wiki-dell.png",
+  "task": "Clique sur Taille du texte Grande",
+  "box": [
+   780.2,
+   256.8,
+   880.2,
+   277.2
+  ],
+  "size": [
+   192,
+   22
+  ]
+ },
+ {
+  "image": "github-dell.png",
+  "task": "Click the Issues tab",
+  "box": [
+   51.8,
+   118.5,
+   116.7,
+   148.1
+  ],
+  "size": [
+   125,
+   32
+  ]
+ },
+ {
+  "image": "github-dell.png",
+  "task": "Click the Actions tab",
+  "box": [
+   211.4,
+   118.5,
+   258.8,
+   148.1
+  ],
+  "size": [
+   91,
+   32
+  ]
+ },
+ {
+  "image": "github-dell.png",
+  "task": "Click the Fork button",
+  "box": [
+   702.7,
+   174.1,
+   757.3,
+   200.0
+  ],
+  "size": [
+   105,
+   28
+  ]
+ },
+ {
+  "image": "github-dell.png",
+  "task": "Click the green Code button",
+  "box": [
+   597.5,
+   241.7,
+   654.2,
+   271.3
+  ],
+  "size": [
+   109,
+   32
+  ]
+ },
+ {
+  "image": "github-dell.png",
+  "task": "Click the Go to file search box",
+  "box": [
+   504.2,
+   242.6,
+   584.4,
+   270.4
+  ],
+  "size": [
+   154,
+   30
+  ]
+ },
+ {
+  "image": "2048-dell.png",
+  "task": "Click the New Game button",
+  "box": [
+   750.4,
+   29.6,
+   808.3,
+   66.7
+  ],
+  "size": [
+   111,
+   40
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Clique sur l'onglet Modifier",
+  "box": [
+   626.5,
+   144.0,
+   695.2,
+   179.6
+  ],
+  "size": [
+   99,
+   32
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Clique sur l'onglet Discussion",
+  "box": [
+   221.5,
+   144.0,
+   268.5,
+   179.6
+  ],
+  "size": [
+   68,
+   32
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Clique sur le lien Créer un compte",
+  "box": [
+   820.3,
+   27.8,
+   898.3,
+   45.6
+  ],
+  "size": [
+   112,
+   16
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Clique sur le bouton Rechercher",
+  "box": [
+   471.5,
+   18.9,
+   541.7,
+   54.4
+  ],
+  "size": [
+   101,
+   32
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Dans le sommaire, clique sur Développement",
+  "box": [
+   41.7,
+   364.9,
+   155.6,
+   396.0
+  ],
+  "size": [
+   164,
+   28
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Clique sur Voir l'historique",
+  "box": [
+   706.3,
+   144.0,
+   772.2,
+   179.6
+  ],
+  "size": [
+   95,
+   32
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Clique sur le bouton des langues (34 langues)",
+  "box": [
+   727.5,
+   104.3,
+   825.0,
+   139.8
+  ],
+  "size": [
+   140,
+   32
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Dans Apparence, choisis le thème Sombre",
+  "box": [
+   861.1,
+   590.4,
+   958.3,
+   614.9
+  ],
+  "size": [
+   140,
+   22
+  ]
+ },
+ {
+  "image": "wiki-mac.png",
+  "task": "Clique sur Taille du texte Grande",
+  "box": [
+   861.1,
+   308.2,
+   958.3,
+   332.6
+  ],
+  "size": [
+   140,
+   22
+  ]
+ },
+ {
+  "image": "github-mac.png",
+  "task": "Click the Issues tab",
+  "box": [
+   69.0,
+   142.2,
+   155.6,
+   177.8
+  ],
+  "size": [
+   125,
+   32
+  ]
+ },
+ {
+  "image": "github-mac.png",
+  "task": "Click the Actions tab",
+  "box": [
+   281.9,
+   142.2,
+   345.0,
+   177.8
+  ],
+  "size": [
+   91,
+   32
+  ]
+ },
+ {
+  "image": "github-mac.png",
+  "task": "Click the Fork button",
+  "box": [
+   770.2,
+   208.9,
+   843.1,
+   240.0
+  ],
+  "size": [
+   105,
+   28
+  ]
+ },
+ {
+  "image": "github-mac.png",
+  "task": "Click the green Code button",
+  "box": [
+   630.0,
+   290.0,
+   705.6,
+   325.6
+  ],
+  "size": [
+   109,
+   32
+  ]
+ },
+ {
+  "image": "github-mac.png",
+  "task": "Click the Go to file search box",
+  "box": [
+   505.7,
+   291.1,
+   612.6,
+   324.4
+  ],
+  "size": [
+   154,
+   30
+  ]
+ },
+ {
+  "image": "2048-mac.png",
+  "task": "Click the New Game button",
+  "box": [
+   667.3,
+   35.6,
+   744.4,
+   80.0
+  ],
+  "size": [
+   111,
+   40
+  ]
+ }
+]

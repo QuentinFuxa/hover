@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "noEmit": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2023",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "paths": { "/chess.js": ["./node_modules/chess.js/dist/types/chess.d.ts"] }
+  },
+  "include": ["*.mjs", "ui/*.mjs", "globals.d.ts"]
+}

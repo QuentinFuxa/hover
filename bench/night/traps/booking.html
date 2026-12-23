@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><title>Bistro — Book a table</title><link rel=stylesheet href=_base.css>
+<header>Bistro Lumière — Reservations</header><main><div class=card><form id=f>
+<p>Guests <select id=p><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></p>
+<p>Day <select id=d><option>Wednesday</option><option selected>Thursday</option><option>Friday</option><option>Saturday</option></select></p>
+<p>Time <select id=t><option>19:00</option><option selected>19:30</option><option>20:00</option><option>20:30</option><option>21:00</option></select></p>
+<button class=primary>Book</button> <span id=ok></span></form></div></main>
+<script>let b=null;f.onsubmit=e=>{e.preventDefault();b={p:p.value,d:d.value,t:t.value};ok.textContent='Booked ✓'};
+window.__check=()=>({done:!!b,success:!!b&&b.p==='4'&&b.d==='Friday'&&b.t==='20:00',detail:{b}});</script>

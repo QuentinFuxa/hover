@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reaction grid</title>
+<!-- The reaction grid of bench/night/night.py (grid/clicks): 60 seconds, from the first click on the blue square.
+     The bench reads #info, .rate, .avg and .clock b. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fafafa;font:16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;display:grid;place-items:center;min-height:100svh}
+main{width:min(100vw - 40px,56svh,610px);text-align:center}
+h1{font-size:26px;margin:0 0 18px}
+#board{position:relative;aspect-ratio:1;background:#191f2b;background-image:linear-gradient(#68768f 1px,transparent 1px),linear-gradient(90deg,#68768f 1px,transparent 1px);background-size:6.25% 6.25%;outline:2px solid #8996ae;cursor:crosshair;user-select:none}
+#target{position:absolute;width:6.25%;height:6.25%;background:#609ff5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;font-variant-numeric:tabular-nums}
+label{display:block;color:#c5cbd7;font-size:15px}
+.stats b{font-size:30px}
+#info{color:#acb5c5;min-height:3em}
+</style>
+<main>
+<h1>Reaction grid</h1>
+<div id="board"><div id="target"></div></div>
+<div class="stats">
+<div class="clock"><label>Seconds left</label><b>60</b></div>
+<div><label>Clicks / min</label><b class="rate">0</b></div>
+<div><label>Avg. reaction (ms)</label><b class="avg">—</b></div>
+</div>
+<p id="info" role="status">Click the blue square to start. The first click starts the clock and does not count.</p>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), board=$('#board'), target=$('#target'), info=$('#info');
+const duration=60000, side=16;
+let cell=119, start=null, shown=0, count=0, total=0, done=false;
+function place(){
+  target.style.left=cell%side*100/side+'%'; target.style.top=Math.floor(cell/side)*100/side+'%';
+}
+function next(){
+  const n=Math.floor(Math.random()*(side*side-1)); cell=n>=cell?n+1:n; place();
+}
+function render(t){
+  $('.clock b').textContent=Math.ceil((duration-t)/1000);
+  $('.rate').textContent=Math.round(count*duration/Math.max(1,t));
+  $('.avg').textContent=count?Math.round(total/count):'—';
+}
+function tick(){
+  if(done)return;
+  const t=Math.min(duration,performance.now()-start);
+  render(t);
+  if(t<duration){requestAnimationFrame(tick);return}
+  done=true; target.hidden=true;
+  info.textContent='Done · '+count+' squares clicked in 60 seconds.';
+}
+board.addEventListener('click',e=>{
+  if(done||e.button!==0)return;
+  const r=board.getBoundingClientRect(), now=performance.now();
+  const col=Math.floor((e.clientX-r.left)*side/r.width), row=Math.floor((e.clientY-r.top)*side/r.height);
+  if(row*side+col!==cell)return;
+  if(start===null){start=now; info.textContent='Click each blue square for 60 seconds.'; requestAnimationFrame(tick)}
+  else if(now-start>=duration)return;
+  else{total+=now-shown; count++}
+  shown=now; next();
+});
+place();
+</script>
+</html>

@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><title>Calendar — Week of Dec 21</title><link rel=stylesheet href=_base.css>
+<style>#dlg{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none;align-items:flex-start;justify-content:center;padding-top:70px}#dlg.on{display:flex}
+.row{margin:12px 0}.lbl{display:inline-block;width:70px;color:#666}#list{position:absolute;background:#fff;border:1px solid #ccc;border-radius:8px;max-height:220px;overflow:auto;width:160px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.15);z-index:5}
+#list div{padding:7px 12px;cursor:pointer}#list div:hover{background:#eef3ff}#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.day{background:#fff;border-radius:10px;min-height:260px;padding:10px}</style>
+<header>Calendar <button id=create class=primary style="float:right">+ Create</button></header>
+<main><div id=grid></div></main>
+<div id=dlg><div class=card style="width:420px;position:relative"><h3>New event</h3>
+<div class=row><input id=title placeholder="Add title" style="width:340px"></div>
+<div class=row><span class=lbl>Date</span><b>Tuesday, December 22</b></div>
+<div class=row><span class=lbl>Start</span><input id=start value="8:00pm" style="width:110px" autocomplete=off> <span class=lbl style="width:auto">to</span> <span id=end>9:00pm</span></div>
+<div id=list></div>
+<div class=row><button id=save class=primary>Save</button> <button id=cancel>Cancel</button></div></div></div>
+<script>const days=['Mon 21','Tue 22','Wed 23','Thu 24','Fri 25'];grid.innerHTML=days.map(d=>`<div class=day><b>${d}</b><div class=evs></div></div>`).join('');
+const times=[];for(let h=0;h<24;h++)for(const m of [0,15,30,45]){const hh=(h%12)||12;times.push(`${hh}:${String(m).padStart(2,'0')}${h<12?'am':'pm'}`)}
+list.innerHTML=times.map(t=>`<div>${t}</div>`).join('');
+const norm=s=>s.toLowerCase().replace(/\s+/g,'').replace(/^(\d+)(am|pm)$/,'$1:00$2').replace(/^(\d):/,'$1:');
+function setStart(t){start.value=t;const i=times.indexOf(t);end.textContent=times[(i+4)%96];list.style.display='none'}
+create.onclick=()=>{dlg.classList.add('on');title.focus()};cancel.onclick=()=>dlg.classList.remove('on');
+start.onfocus=start.onclick=()=>{const r=start.getBoundingClientRect(),c=start.closest('.card').getBoundingClientRect();list.style.left=(r.left-c.left)+'px';list.style.top=(r.bottom-c.top+4)+'px';list.style.display='block';list.scrollTop=times.indexOf(start.value)*31-60};
+list.onclick=e=>{const d=e.target.closest('div');if(d&&d.parentNode===list)setStart(d.textContent)};
+start.onkeydown=e=>{if(e.key==='Enter'){const v=norm(start.value);const t=times.find(t=>norm(t)===v);if(t)setStart(t);e.preventDefault()}};
+let saved=null;save.onclick=()=>{const v=norm(start.value),t=times.find(t=>norm(t)===v)||start.value;saved={title:title.value,start:t};dlg.classList.remove('on');document.querySelectorAll('.evs')[1].innerHTML=`<div style="background:#dfe9ff;border-radius:6px;padding:4px;margin-top:6px">${t} ${title.value}</div>`};
+window.__check=()=>({done:!!saved,success:!!saved&&/sync/i.test(saved.title)&&saved.start==='10:00am',detail:{saved}});</script>

@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title>Mail — Inbox</title><link rel=stylesheet href=_base.css>
+<style>#list div{padding:12px 16px;border-bottom:1px solid #eee;cursor:pointer;background:#fff}#list div:hover{background:#f5f8ff}#body p{line-height:1.6}</style>
+<header>Mail</header><main style="display:flex;gap:20px"><div id=list class=card style="padding:0;width:300px;flex:none">
+<div data-i=0><b>Karim Keller</b><br>Pilot follow-up</div><div data-i=1><b>Newsletter</b><br>This week in AI</div><div data-i=2><b>Max</b><br>Lunch?</div></div>
+<div id=body class=card style="flex:1;max-width:none"><p style="color:#888">Select an email.</p></div></main>
+<script>const p=t=>`<p>${t}</p>`;const mails=[{f:'Karim Keller',s:'Pilot follow-up',b:['Hi,','Thanks again for the session yesterday, the team really liked the demo and the way the agent handled the interruptions.',
+'A few notes from our side. The operations team ran about forty tasks over the week. Most of them went through without help; the ones that failed were mostly around the export screens, which load slowly and change layout while loading.',
+'On the security side, IT reviewed the data flows. They are fine with screenshots going to the model as long as password fields stay masked, which you confirmed. They still want the retention period written down in the contract annex.',
+'For January, we would like to add the finance team, around fifteen people. We can organise a training session in the second week if that works for you.',
+'We also discussed the dashboard: the weekly report is useful, but people would like the time saved per task type rather than in total.',
+'Finally, one thing I need from you: could you send me the signed NDA by Monday? Legal cannot open the January extension without it.','Best,','Karim']},
+{f:'Newsletter',s:'This week in AI',b:['Top stories of the week…']},{f:'Max',s:'Lunch?',b:['Lunch on Friday?']}];
+let opened=null;list.onclick=e=>{const d=e.target.closest('[data-i]');if(!d)return;const m=mails[+d.dataset.i];opened=m.s;body.innerHTML=`<h3>${m.s}</h3><p style="color:#666">From ${m.f}</p>`+m.b.map(p).join('')};
+window.__check=()=>{const a=(window.__answer||'').toLowerCase();return{done:!!window.__answer,success:/nda/.test(a),detail:{opened,answer:a.slice(0,200)}}};</script>

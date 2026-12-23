@@ -1,0 +1,182 @@
+[
+ {
+  "image": "../judge/mail.png",
+  "request": "Add a subject to this email",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "audio": "samantha-00.aiff"
+ },
+ {
+  "image": "../judge/mail.png",
+  "request": "Make the text of this message bold",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "audio": "samantha-01.aiff"
+ },
+ {
+  "image": "../judge/shop.png",
+  "request": "Share this product with a friend",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "audio": "samantha-02.aiff"
+ },
+ {
+  "image": "../judge/shop.png",
+  "request": "Pick the black color for this headset",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "audio": "samantha-03.aiff"
+ },
+ {
+  "image": "../judge/checkout.png",
+  "request": "Apply a promo code to this order",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "audio": "samantha-04.aiff"
+ },
+ {
+  "image": "../judge/checkout.png",
+  "request": "Choose express delivery for this order",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "audio": "samantha-05.aiff"
+ },
+ {
+  "image": "../judge/repo.png",
+  "request": "Change the visibility of this repository",
+  "context": "Frontmost app: Google Chrome. Window: Code, repository settings.",
+  "audio": "samantha-06.aiff"
+ },
+ {
+  "image": "../judge/social.png",
+  "request": "Add a location to this post",
+  "context": "Frontmost app: Google Chrome. Window: New post.",
+  "audio": "samantha-07.aiff"
+ },
+ {
+  "image": "../judge/files.png",
+  "request": "Show the details of this file",
+  "context": "Frontmost app: Finder. Window: Downloads.",
+  "audio": "samantha-08.aiff"
+ },
+ {
+  "image": "../judge/bank.png",
+  "request": "Show the history of this account",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "audio": "samantha-09.aiff"
+ },
+ {
+  "image": "../judge/mail.png",
+  "request": "Add a subject to this email",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "audio": "daniel-00.aiff"
+ },
+ {
+  "image": "../judge/mail.png",
+  "request": "Make the text of this message bold",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "audio": "daniel-01.aiff"
+ },
+ {
+  "image": "../judge/shop.png",
+  "request": "Share this product with a friend",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "audio": "daniel-02.aiff"
+ },
+ {
+  "image": "../judge/shop.png",
+  "request": "Pick the black color for this headset",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "audio": "daniel-03.aiff"
+ },
+ {
+  "image": "../judge/checkout.png",
+  "request": "Apply a promo code to this order",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "audio": "daniel-04.aiff"
+ },
+ {
+  "image": "../judge/checkout.png",
+  "request": "Choose express delivery for this order",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "audio": "daniel-05.aiff"
+ },
+ {
+  "image": "../judge/repo.png",
+  "request": "Change the visibility of this repository",
+  "context": "Frontmost app: Google Chrome. Window: Code, repository settings.",
+  "audio": "daniel-06.aiff"
+ },
+ {
+  "image": "../judge/social.png",
+  "request": "Add a location to this post",
+  "context": "Frontmost app: Google Chrome. Window: New post.",
+  "audio": "daniel-07.aiff"
+ },
+ {
+  "image": "../judge/files.png",
+  "request": "Show the details of this file",
+  "context": "Frontmost app: Finder. Window: Downloads.",
+  "audio": "daniel-08.aiff"
+ },
+ {
+  "image": "../judge/bank.png",
+  "request": "Show the history of this account",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "audio": "daniel-09.aiff"
+ },
+ {
+  "image": "../judge/mail.png",
+  "request": "Add a subject to this email",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "audio": "karen-00.aiff"
+ },
+ {
+  "image": "../judge/mail.png",
+  "request": "Make the text of this message bold",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "audio": "karen-01.aiff"
+ },
+ {
+  "image": "../judge/shop.png",
+  "request": "Share this product with a friend",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "audio": "karen-02.aiff"
+ },
+ {
+  "image": "../judge/shop.png",
+  "request": "Pick the black color for this headset",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "audio": "karen-03.aiff"
+ },
+ {
+  "image": "../judge/checkout.png",
+  "request": "Apply a promo code to this order",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "audio": "karen-04.aiff"
+ },
+ {
+  "image": "../judge/checkout.png",
+  "request": "Choose express delivery for this order",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "audio": "karen-05.aiff"
+ },
+ {
+  "image": "../judge/repo.png",
+  "request": "Change the visibility of this repository",
+  "context": "Frontmost app: Google Chrome. Window: Code, repository settings.",
+  "audio": "karen-06.aiff"
+ },
+ {
+  "image": "../judge/social.png",
+  "request": "Add a location to this post",
+  "context": "Frontmost app: Google Chrome. Window: New post.",
+  "audio": "karen-07.aiff"
+ },
+ {
+  "image": "../judge/files.png",
+  "request": "Show the details of this file",
+  "context": "Frontmost app: Finder. Window: Downloads.",
+  "audio": "karen-08.aiff"
+ },
+ {
+  "image": "../judge/bank.png",
+  "request": "Show the history of this account",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "audio": "karen-09.aiff"
+ }
+]

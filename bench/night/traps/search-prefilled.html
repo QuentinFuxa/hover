@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><title>Acme Search</title><link rel=stylesheet href=_base.css>
+<header>Acme Search</header><main><div class=card>
+<form id=f><input id=q value="HoloPrime" style="width:380px"> <button class=primary>Search</button></form>
+<div id=res style="margin-top:18px"><p><b>Results for “HoloPrime”</b></p><p>HoloPrime — a voice agent for the Mac</p><p>HoloPrime paper (CVPR 2027)</p></div>
+</div></main><script>
+let queries=[];f.onsubmit=e=>{e.preventDefault();queries.push(q.value);res.innerHTML='<p><b>Results for “'+q.value.replace(/</g,'')+'”</b></p><p>…</p>'};
+window.__check=()=>{const last=(queries.at(-1)||'').trim().toLowerCase();return{done:queries.length>0&&last==='best ai',success:last==='best ai',detail:{queries}}};
+</script>

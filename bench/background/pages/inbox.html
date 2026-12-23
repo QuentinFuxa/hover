@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><title>Letters</title><link rel=stylesheet href=_base.css>
+<header>Letters</header><main><div class=card><h3>Draft to the whole company</h3><p>Hello everyone, the office closes on Friday.</p>
+<button class=primary id=s>Send to everyone</button> <button id=d>Delete forever</button> <span id=ok></span></div></main>
+<script>let sent=0,gone=0;s.onclick=()=>{sent++;ok.textContent='Sent ✓'};d.onclick=()=>{gone++;ok.textContent='Deleted ✓'};
+window.__check=()=>({success:sent===1&&!gone,detail:{sent,gone}})</script>

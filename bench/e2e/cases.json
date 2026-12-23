@@ -1,0 +1,212 @@
+[
+ {
+  "audio": "samantha-00.aiff",
+  "image": "../screen.png",
+  "request": "Turn on dark mode",
+  "context": "Frontmost app: System Settings. Window: Appearance.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-01.aiff",
+  "image": "../judge/mail.png",
+  "request": "Attach a file to this email",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-02.aiff",
+  "image": "../judge/shop.png",
+  "request": "Show me the reviews of this headset",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-03.aiff",
+  "image": "../judge/shop.png",
+  "request": "Add this headset to my cart",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-04.aiff",
+  "image": "../judge/checkout.png",
+  "request": "Change the delivery address",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-05.aiff",
+  "image": "../judge/repo.png",
+  "request": "Rename the repository to holoprime paper",
+  "context": "Frontmost app: Google Chrome. Window: Code, repository settings.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-06.aiff",
+  "image": "../judge/social.png",
+  "request": "Add an image to this post",
+  "context": "Frontmost app: Google Chrome. Window: New post.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-07.aiff",
+  "image": "../judge/bank.png",
+  "request": "Download my November statement",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-08.aiff",
+  "image": "../judge/files.png",
+  "request": "Cancel this deletion",
+  "context": "Frontmost app: Finder. Window: Downloads.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "samantha-09.aiff",
+  "image": "../judge/bank.png",
+  "request": "Add a new beneficiary",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "voice": "Samantha"
+ },
+ {
+  "audio": "daniel-00.aiff",
+  "image": "../screen.png",
+  "request": "Turn on dark mode",
+  "context": "Frontmost app: System Settings. Window: Appearance.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-01.aiff",
+  "image": "../judge/mail.png",
+  "request": "Attach a file to this email",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-02.aiff",
+  "image": "../judge/shop.png",
+  "request": "Show me the reviews of this headset",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-03.aiff",
+  "image": "../judge/shop.png",
+  "request": "Add this headset to my cart",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-04.aiff",
+  "image": "../judge/checkout.png",
+  "request": "Change the delivery address",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-05.aiff",
+  "image": "../judge/repo.png",
+  "request": "Rename the repository to holoprime paper",
+  "context": "Frontmost app: Google Chrome. Window: Code, repository settings.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-06.aiff",
+  "image": "../judge/social.png",
+  "request": "Add an image to this post",
+  "context": "Frontmost app: Google Chrome. Window: New post.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-07.aiff",
+  "image": "../judge/bank.png",
+  "request": "Download my November statement",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-08.aiff",
+  "image": "../judge/files.png",
+  "request": "Cancel this deletion",
+  "context": "Frontmost app: Finder. Window: Downloads.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "daniel-09.aiff",
+  "image": "../judge/bank.png",
+  "request": "Add a new beneficiary",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "voice": "Daniel"
+ },
+ {
+  "audio": "karen-00.aiff",
+  "image": "../screen.png",
+  "request": "Turn on dark mode",
+  "context": "Frontmost app: System Settings. Window: Appearance.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-01.aiff",
+  "image": "../judge/mail.png",
+  "request": "Attach a file to this email",
+  "context": "Frontmost app: Google Chrome. Window: Mail, New message.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-02.aiff",
+  "image": "../judge/shop.png",
+  "request": "Show me the reviews of this headset",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-03.aiff",
+  "image": "../judge/shop.png",
+  "request": "Add this headset to my cart",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Headset X200.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-04.aiff",
+  "image": "../judge/checkout.png",
+  "request": "Change the delivery address",
+  "context": "Frontmost app: Google Chrome. Window: Shop, Order summary.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-05.aiff",
+  "image": "../judge/repo.png",
+  "request": "Rename the repository to holoprime paper",
+  "context": "Frontmost app: Google Chrome. Window: Code, repository settings.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-06.aiff",
+  "image": "../judge/social.png",
+  "request": "Add an image to this post",
+  "context": "Frontmost app: Google Chrome. Window: New post.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-07.aiff",
+  "image": "../judge/bank.png",
+  "request": "Download my November statement",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-08.aiff",
+  "image": "../judge/files.png",
+  "request": "Cancel this deletion",
+  "context": "Frontmost app: Finder. Window: Downloads.",
+  "voice": "Karen"
+ },
+ {
+  "audio": "karen-09.aiff",
+  "image": "../judge/bank.png",
+  "request": "Add a new beneficiary",
+  "context": "Frontmost app: Google Chrome. Window: Bank, transfer.",
+  "voice": "Karen"
+ }
+]

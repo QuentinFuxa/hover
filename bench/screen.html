@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif}
+body{width:1440px;height:900px;background:#2b4c7e;position:relative;overflow:hidden}
+.menubar{height:28px;background:rgba(240,240,240,.92);display:flex;align-items:center;gap:18px;padding:0 14px;font-size:13px}
+.win{position:absolute;left:220px;top:90px;width:980px;height:660px;background:#f5f5f7;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.4);display:flex;overflow:hidden}
+.side{width:230px;background:#e8e8ec;padding:44px 10px 10px;font-size:13px}
+.side div{padding:6px 10px;border-radius:6px;margin-bottom:2px}
+.side .sel{background:#0a66d8;color:#fff}
+.main{flex:1;padding:44px 34px}
+h1{font-size:22px;margin-bottom:26px}
+.row{background:#fff;border-radius:10px;padding:16px 18px;margin-bottom:14px;font-size:13px}
+.modes{display:flex;gap:28px;margin-top:14px}
+.mode{text-align:center;font-size:12px}
+.thumb{width:110px;height:72px;border-radius:8px;border:3px solid transparent;margin-bottom:6px}
+.light{background:linear-gradient(#fff,#ddd)} .dark{background:linear-gradient(#333,#111)} .auto{background:linear-gradient(90deg,#fff 50%,#222 50%)}
+.on .thumb{border-color:#0a66d8}
+.dots{position:absolute;left:14px;top:14px;display:flex;gap:8px}.dots i{width:12px;height:12px;border-radius:50%;display:block}
+.dock{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);height:62px;width:620px;background:rgba(255,255,255,.3);border-radius:18px}
+select{font-size:13px;padding:3px 6px}
+</style></head><body>
+<div class="menubar"><b></b><b>System Settings</b><span>Edit</span><span>View</span><span>Window</span><span>Help</span><span style="margin-left:auto">Tue 15 Dec 17:42</span></div>
+<div class="win"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<div class="side"><div>Wi‑Fi</div><div>Bluetooth</div><div>Network</div><div>Notifications</div><div>Sound</div><div>Focus</div><div>General</div><div class="sel">Appearance</div><div>Accessibility</div><div>Control Centre</div><div>Desktop &amp; Dock</div><div>Displays</div><div>Wallpaper</div><div>Battery</div><div>Privacy &amp; Security</div></div>
+<div class="main"><h1>Appearance</h1>
+<div class="row">Appearance<div class="modes"><div class="mode on"><div class="thumb light"></div>Light</div><div class="mode"><div class="thumb dark"></div>Dark</div><div class="mode"><div class="thumb auto"></div>Auto</div></div></div>
+<div class="row">Accent colour &nbsp; ● ● ● ● ● ● ●</div>
+<div class="row">Show scroll bars &nbsp; <select><option>Automatically based on mouse or trackpad</option></select></div>
+<div class="row">Click in the scroll bar to &nbsp; ◉ Jump to the next page &nbsp; ○ Jump to the spot that's clicked</div>
+</div></div><div class="dock"></div>
+<script>
+const d=[...document.querySelectorAll('.mode')][1].querySelector('.thumb').getBoundingClientRect();
+document.title=JSON.stringify({x:[d.left/1440*1000,d.right/1440*1000],y:[d.top/900*1000,d.bottom/900*1000]});
+</script></body></html>

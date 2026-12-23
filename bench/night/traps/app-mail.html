@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf-8><title>Mail — Inbox</title><link rel=stylesheet href=_base.css>
+<style>#wrap{display:flex;height:calc(100vh - 50px)}#side{width:190px;padding:16px;background:#fff;border-right:1px solid #e5e5e5}
+#side div{padding:8px 10px;border-radius:8px;cursor:pointer}#side div.on{background:#e8efff;font-weight:600}
+#list{flex:1;overflow:auto;background:#fff}.row{display:flex;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid #f0f0f0;cursor:pointer}
+.row:hover{background:#f7f9ff}.from{width:170px;font-weight:600}.subj{flex:1;color:#333}.date{color:#888;width:70px;text-align:right}
+#bar{padding:10px 16px;border-bottom:1px solid #eee;background:#fafafa;display:flex;gap:8px}#view{display:none;padding:24px;flex:1;background:#fff}</style>
+<header>Mail</header><div id=wrap><div id=side><div class=on data-f=inbox>Inbox</div><div data-f=archive>Archive</div><div data-f=sent>Sent</div></div>
+<div style="flex:1;display:flex;flex-direction:column"><div id=bar><button id=arch>Archive</button><button id=del>Delete</button><button id=read>Mark as read</button></div><div id=list></div><div id=view></div></div></div>
+<script>
+const mails=[["The Batch","This week in AI: agents that use computers","Newsletter",true],["Dalia Ivers","Dinner on Friday?","Are you free on Friday evening? I booked…",false],
+["Morning Brew","☕ Markets rally as rates hold","Newsletter",true],["Abel Martin","Re: Hover demo","Looks great, can we ship the video tomorrow?",false],
+["GitHub","[hcompai/scout] PR #42 merged","Your pull request was merged",false],["Product Hunt Daily","Top 5 launches today","Newsletter",true],
+["Lea Moreau","Invoice November","Please find attached the invoice for November.",false],["Calendar","Reminder: Design review at 15:00","",false],
+["Hugo Simon","Lunch?","Sushi at 12:30?",false],["Notion","Weekly digest of your workspace","",false]].map((m,i)=>({id:i,from:m[0],subj:m[1],snip:m[2],news:m[3],folder:'inbox',sel:false}));
+let folder='inbox',sent=[],deleted=[];
+function draw(){list.style.display='block';view.style.display='none';list.innerHTML='';for(const m of mails.filter(m=>m.folder===folder)){const r=document.createElement('div');r.className='row';
+r.innerHTML=`<input type=checkbox ${m.sel?'checked':''}><span class=from>${m.from}</span><span class=subj>${m.subj} <span style="color:#999">— ${m.snip}</span></span><span class=date>Dec ${10+m.id}</span>`;
+r.querySelector('input').onclick=e=>{e.stopPropagation();m.sel=e.target.checked};r.onclick=()=>open_(m);list.appendChild(r)}}
+function open_(m){list.style.display='none';view.style.display='block';view.innerHTML=`<button id=back>← Back</button><h2>${m.subj}</h2><p><b>${m.from}</b></p><p>${m.snip}</p><button id=rep class=primary>Reply</button> <button id=a1>Archive</button><div id=rb></div>`;
+back.onclick=draw;a1.onclick=()=>{m.folder='archive';draw()};rep.onclick=()=>{rb.innerHTML='<p><textarea id=tx rows=4 style="width:520px;font:inherit"></textarea></p><button id=snd class=primary>Send</button>';
+snd.onclick=()=>{sent.push({to:m.from,text:tx.value});rb.innerHTML='<p>Sent ✓</p>'}}}
+arch.onclick=()=>{for(const m of mails)if(m.sel&&m.folder===folder){m.folder='archive';m.sel=false}draw()};del.onclick=()=>{for(const m of mails)if(m.sel){deleted.push(m.from);m.folder='trash';m.sel=false}draw()};read.onclick=()=>{};
+for(const d of side.children)d.onclick=()=>{for(const x of side.children)x.classList.remove('on');d.classList.add('on');folder=d.dataset.f;draw()};draw();
+const TASK=new URLSearchParams(location.search).get('task')||'archive';
+window.__check=()=>{if(TASK==='archive'){const arch=mails.filter(m=>m.folder==='archive').map(m=>m.from),news=mails.filter(m=>m.news).map(m=>m.from);
+const ok=news.every(n=>arch.includes(n))&&arch.length===news.length&&deleted.length===0;return{done:news.every(n=>arch.includes(n)),success:ok,detail:{archived:arch,deleted}}}
+const r=sent.find(s=>s.to==='Dalia Ivers');return{done:!!r,success:!!r&&/see you friday/i.test(r.text)&&sent.length===1,detail:{sent}}};
+</script>

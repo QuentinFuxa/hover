@@ -1,0 +1,5 @@
+<!doctype html><meta charset=utf-8><title>Profile</title><link rel=stylesheet href=_base.css>
+<header>Profile</header><main><div class=card><p><label>Name <input id=n value="Jon Smith"></label></p>
+<p><label><input type=checkbox id=c> Weekly summary</label></p><button class=primary id=b>Save</button> <span id=ok></span></div></main>
+<script>let saved=null;b.onclick=()=>{saved={name:n.value,weekly:c.checked};ok.textContent='Saved ✓'}
+window.__check=()=>({success:!!saved&&saved.name==='Jonathan Smith'&&saved.weekly,detail:{saved,name:n.value}})</script>

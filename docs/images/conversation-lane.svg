@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 620" width="1150" height="620" role="img" aria-label="Holo sorts what you say during a task in 0.11 s: a question gets a side answer in 0.66 s, a correction goes into the running task, another task replaces it, the rest is ignored.">
+<defs><style>@font-face{font-family:"Plus Jakarta Sans";src:url("../../Resources/Fonts/PlusJakartaSans.ttf");font-weight:200 800}
+text{font-family:"Plus Jakarta Sans",system-ui,sans-serif;fill:#430693}</style>
+<marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#430693"/></marker></defs>
+<rect width="1150" height="620" fill="#fff"/>
+<rect x="30" y="226" width="120" height="92" rx="10" fill="#F1ECF9" stroke="#430693" stroke-width="2.5"/>
+<text x="90.0" y="279.0" font-size="21" font-weight="700" text-anchor="middle">You</text>
+<rect x="240" y="210" width="250" height="124" rx="10" fill="#F1ECF9" stroke="#430693" stroke-width="2.5"/>
+<text x="365.0" y="257.0" font-size="21" font-weight="700" text-anchor="middle">Holo sorts the words</text>
+<text x="365.0" y="281.0" font-size="16" font-weight="500" text-anchor="middle">one-token call to the 27B</text>
+<text x="365.0" y="303.0" font-size="16" font-weight="500" text-anchor="middle">0.11 s, while the task goes on</text>
+<rect x="760" y="70" width="360" height="92" rx="10" fill="#F1ECF9" stroke="#430693" stroke-width="2.5"/>
+<text x="940.0" y="101.0" font-size="21" font-weight="700" text-anchor="middle">Side answer</text>
+<text x="940.0" y="125.0" font-size="16" font-weight="500" text-anchor="middle">27B only, can do nothing but answer</text>
+<text x="940.0" y="147.0" font-size="16" font-weight="500" text-anchor="middle">0.66 s from your words to the reply</text>
+<rect x="760" y="226" width="360" height="92" rx="10" fill="#F1ECF9" stroke="#430693" stroke-width="2.5"/>
+<text x="940.0" y="257.0" font-size="21" font-weight="700" text-anchor="middle">Running task</text>
+<text x="940.0" y="281.0" font-size="16" font-weight="500" text-anchor="middle">waits for the sorting before each action</text>
+<text x="940.0" y="303.0" font-size="16" font-weight="500" text-anchor="middle">no measurable delay</text>
+<rect x="760" y="362" width="360" height="92" rx="10" fill="#F1ECF9" stroke="#430693" stroke-width="2.5"/>
+<text x="940.0" y="404.0" font-size="21" font-weight="700" text-anchor="middle">New task</text>
+<text x="940.0" y="428.0" font-size="16" font-weight="500" text-anchor="middle">keeps the old one as context</text>
+<rect x="760" y="498" width="360" height="92" rx="10" fill="#F1ECF9" stroke="#430693" stroke-width="2.5"/>
+<text x="940.0" y="540.0" font-size="21" font-weight="700" text-anchor="middle">Ignored</text>
+<text x="940.0" y="564.0" font-size="16" font-weight="500" text-anchor="middle">the task goes on</text>
+<path d="M150 272 H232" fill="none" stroke="#430693" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a)" />
+<path d="M490 272 H555" fill="none" stroke="#430693" stroke-width="2.5"/>
+<path d="M555 272 V116 H752" fill="none" stroke="#430693" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a)" />
+<text x="655.5" y="105" font-size="17" font-weight="500" text-anchor="middle">question</text>
+<path d="M555 272 V272 H752" fill="none" stroke="#430693" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a)" />
+<text x="655.5" y="261" font-size="17" font-weight="500" text-anchor="middle">correction</text>
+<path d="M555 272 V408 H752" fill="none" stroke="#430693" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a)" />
+<text x="655.5" y="397" font-size="17" font-weight="500" text-anchor="middle">another task</text>
+<path d="M555 272 V544 H752" fill="none" stroke="#430693" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a)" />
+<text x="655.5" y="533" font-size="17" font-weight="500" text-anchor="middle">nothing to act on</text>
+<path d="M840 226 V170" fill="none" stroke="#430693" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a)" stroke-dasharray="7 6"/>
+<text x="856" y="200" font-size="16" font-weight="500" text-anchor="start">context, fresh screenshot</text>
+<path d="M940.0 70 V34 H90 V218" fill="none" stroke="#430693" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a)" />
+<text x="420" y="24" font-size="17" font-weight="500" text-anchor="middle">reply</text>
+</svg>

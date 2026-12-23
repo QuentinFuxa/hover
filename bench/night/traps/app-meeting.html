@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><title>Calendar — Thursday, Dec 17</title><link rel=stylesheet href=_base.css>
+<style>.slot{display:flex;border-top:1px solid #eee;height:52px}.slot b{width:70px;font-size:12px;color:#888;font-weight:400;padding:4px}
+.ev{flex:1;margin:3px;background:#dfe9ff;border-left:3px solid #2f6df6;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:14px}
+#det{display:none;margin-top:26px}#det.on{display:block}#det li{margin:10px 0;line-height:1.45}</style>
+<header>Calendar · Thursday, December 17</header><main><div class=card style="max-width:760px" id=day></div>
+<div class=card id=det style="max-width:760px"><h3 id=dt></h3><p style="color:#666">3:00 – 4:00 pm · Room Atlas · Organizer: Dalia Ivers</p>
+<h4>Agenda</h4><ol>
+<li>Welcome and goals of the pilot review (5 min).</li><li>Results of the first two weeks: tasks run, success rate, time saved.</li>
+<li>Feedback from the operations team on the voice commands.</li><li>Open issues on the dashboard exports.</li>
+<li>Security review status and the remaining questions from IT.</li><li>Training plan for the second wave of users in January.</li>
+<li>Pricing options for the full rollout.</li><li>Risks and mitigations for the go-live date.</li>
+<li>Budget sign-off for the Q1 extension of the pilot.</li><li>Next steps: legal review of the contract amendment, owners and dates.</li></ol>
+<p style="color:#666">Notes: bring the weekly report. Dalia will share the deck before the meeting.</p></div></main>
+<script>const ev={9:'Daily stand-up',11:'Design review',15:'Pilot review with Dalia',17:'1:1 with Max'};
+day.innerHTML=[9,10,11,12,13,14,15,16,17,18].map(h=>`<div class=slot><b>${h<=12?h:h-12}:00 ${h<12?'am':'pm'}</b>${ev[h]?`<div class=ev data-h=${h}>${ev[h]}</div>`:''}</div>`).join('');
+let opened=null;day.onclick=e=>{const t=e.target.closest('.ev');if(!t)return;opened=t.textContent;dt.textContent=opened;det.classList.add('on')};
+window.__check=()=>{const a=(window.__answer||'').toLowerCase();return{done:!!window.__answer,success:/budget/.test(a)&&/legal/.test(a),detail:{opened,answer:a.slice(0,200)}}};</script>

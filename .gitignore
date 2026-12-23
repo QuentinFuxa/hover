@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+build/
+*.app
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.signing/
+dist/
+__pycache__/
+*.py[cod]
+bench/e2e*/*.aiff

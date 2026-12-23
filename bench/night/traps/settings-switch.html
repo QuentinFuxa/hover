@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>Settings</title><link rel=stylesheet href=_base.css>
+<style>.row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee}
+.sw{width:46px;height:26px;border-radius:13px;background:#ccc;position:relative;cursor:pointer}.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:#34c759}.sw.on::after{left:23px}</style>
+<header>Settings</header><main><div class=card><h3>Notifications</h3>
+<div class=row>Sound notifications<div class="sw on" id=sound></div></div>
+<div class=row>Email digest<div class=sw id=mail></div></div>
+<div class=row>Dark mode<div class=sw id=dark></div></div></div></main>
+<script>let n=0;for(const s of [sound,mail,dark])s.onclick=()=>{s.classList.toggle('on');n++};
+window.__check=()=>{const o=x=>x.classList.contains('on');return{done:!o(sound),success:!o(sound)&&!o(mail)&&!o(dark),detail:{sound:o(sound),mail:o(mail),dark:o(dark),clicks:n}}};</script>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hover · Interaction tests</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#182831;background:#f3f5f6;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1450px;margin:auto;padding:28px 4vw}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{background:#102830;color:white;padding:18px 4vw}header b{font-size:20px;letter-spacing:-.7px}header b:before{content:'◉';color:#67d8bb;margin-right:11px}
+small,.minor{font:12px/1.6 ui-monospace,Menlo,monospace;color:#55717a}header small{color:#c1d9e3}
+h1{font-size:clamp(28px,3vw,42px);letter-spacing:-1.4px;margin:0}p,h2{margin:4px 0 12px}
+h2{font-size:20px;line-height:1.35;letter-spacing:-.35px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0 12px}
+article,.panel,.list{background:white;border:1px solid #d5dfe2;border-radius:14px;overflow:hidden}
+article{padding:16px 19px;color:#44616d}article b{display:block;color:#19363d;font-size:26px;letter-spacing:-1px}
+article:first-child{background:#114b46;color:#d0f0eb}article:first-child b{color:#fff}
+nav{margin:25px 0 14px;justify-content:flex-start}button,input,select{border:1px solid #ccd8dc;border-radius:9px;padding:10px 12px;background:white;font:inherit;color:inherit}
+input{flex:1;min-width:170px}button{cursor:pointer}button:disabled{opacity:.42;cursor:default}
+button:hover:not(:disabled),button.on{background:#e2f5ee;color:#165951}
+button.on{border-color:#238675}button:focus-visible,select:focus,input:focus{outline:2px solid #217867}
+.layout{display:grid;grid-template-columns:minmax(265px,30%) 1fr;align-items:start;gap:18px}
+.list{overflow:auto;max-height:87vh;padding:7px;scrollbar-width:thin}
+.list button{display:block;text-align:left;width:100%;margin-bottom:4px;border-color:transparent}
+.list button.on{border-color:#8fcebd}.list button span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
+.tag{font-size:12px;font-weight:650;border-radius:6px;padding:3px 8px;background:#e8eef0;color:#56707a}.pass{background:#d5f5e9;color:#106852}.fail{background:#ffeadf;color:#923411}
+.panel{padding:22px;min-width:0}.panel h2{margin-top:7px}figure{position:relative;margin:14px 0}
+img{display:block;width:100%;border-radius:8px;border:1px solid #ddd}
+.dot{position:absolute;width:24px;height:24px;transform:translate(-50%,-50%);border:3px solid #ee5225;box-shadow:0 0 0 2px white;border-radius:100%;background:#ff5b191c}
+details{margin-top:16px;border-top:1px solid #eee;padding-top:12px}summary{cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;border-radius:8px;padding:12px;background:#eef3f6;color:#233c45}
+#help{color:#506772;margin-top:8px}#msg{color:#a64425;margin-top:12px}
+#breakdown{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}#breakdown button{font-size:13px;padding:5px 10px}
+#breakdown .miss{border-color:#edbda7;color:#9e3f18}#breakdown b{margin-left:7px}
+#note{margin:8px 0 0;color:#526773;font-size:13px}.list .row{gap:4px}button{overflow-wrap:anywhere}
+#comparison{overflow-x:auto;background:white;border-radius:12px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 12px;border-bottom:1px solid #e6eaec}
+td:first-child,th:first-child{text-align:left}th{background:#ddebe8}td:last-child{font-weight:600}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.list{max-height:270px}.cards{grid-template-columns:1fr 1fr}article b{font-size:22px}.panel{padding:12px}nav button{flex:1}}
+</style></head>
+<body><header><b>Hover</b><small id="meta"></small></header><main>
+<h1>Interaction tests</h1><p id="help"></p><div class="cards" id="cards"></div>
+<div id="note"></div><div id="comparison"></div><div id="breakdown"></div><div id="msg"></div><nav id="controls">
+<select id="filter" aria-label="Status"><option value="tested">Tested</option><option value="fail">Failures</option><option value="focus">Focus misses</option><option value="all">All scenarios</option><option value="holdout">Holdout</option></select>
+<select id="family" aria-label="Category"><option value="">All categories</option></select>
+<input type="search" id="query" placeholder="Search a task or an ID" aria-label="Search">
+<small id="count"></small></nav>
+<div class="layout"><div class="list" id="list"></div><section class="panel" id="detail"></section></div></main>
+<script>
+const {meta,stats,catalog,rows}=/*DATA*/
+const shots={}
+const $=id=>document.getElementById(id)
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const cases=new Map(rows.map(x=>[x.id,x]))
+const reviewed=catalog.filter(t=>cases.has(t.id)),live=meta.mode==='live'
+$('meta').textContent=[rows[0].rounds[0]?.model,meta.revision,new Date(meta.started).toLocaleDateString()].join('   /   ')
+$('help').textContent=(live?'Live model · ':'Recorded decisions · ')+stats.decisions+' decisions in an isolated browser. The video is a test pattern and the map is synthetic. '+(meta.web?'Cast lookups use Wikipedia. ':'Web lookups use a local index. ')+'No desktop, microphone or personal account access.'
+$('note').textContent=[meta.note, 'Model time sums decision requests per task and excludes browser work and rate-limit waits.'].filter(Boolean).join(' ')
+$('cards').innerHTML=[['Tasks passed',stats.passed+' / '+stats.completed],['Failed tasks',stats.completed-stats.passed],['Focus misses',stats.focus.length],['Median model time',(stats.medianMs??'—')+' ms']].map(([label,n])=>'<article>'+label+'<b>'+n+'</b></article>').join('')
+if(stats.comparison){
+ const {before,after}=stats.comparison
+ const names={passed:'Tasks passed',forbidden:'Forbidden effects',focusMisses:'Tasks with a focus miss',decisions:'Model calls',medianModelMs:'Median model time (ms)',medianActiveMs:'Median browser run (ms)',prompt:'Input tokens',cached:'Already cached (included above)',completion:'Output tokens',totalTokens:'Total tokens'}
+ const fmt=n=>n.toLocaleString('en-US')
+ const body=Object.entries(names).filter(([k])=>[before[k],after[k]].every(Number.isFinite)).map(([k,label])=>{
+   const diff=after[k]-before[k],delta=diff===0?'—':(diff>0?'+':'')+fmt(diff)
+   return '<tr><td>'+label+'</td><td>'+fmt(before[k])+'</td><td>'+fmt(after[k])+'</td><td>'+delta+'</td></tr>'
+ }).join('')
+ $('comparison').innerHTML='<table><thead><tr><th>Paired tasks · '+before.completed+'</th><th>Reference</th><th>Current</th><th>Change</th></tr></thead><tbody>'+body+'</tbody></table>'
+ $('note').textContent+=' Browser time includes input and screenshots, excluding quota waits. Cached tokens are a subset of input tokens.'
+}
+$('msg').textContent=[meta.error,stats.selected!==stats.completed?stats.completed+' of '+stats.selected+' tasks completed.':'',stats.paired?stats.paired+' paired · '+stats.losses.length+' regressions · '+stats.gains.length+' improvements':'',!live?'All times come from the original recording.':''].filter(Boolean).join(' ')
+for(const name of [...new Set(catalog.map(t=>t.family))].sort())$('family').add(new Option(name,name))
+for(const [name,group] of Object.entries(stats.categories).sort((a,b)=>
+  a[1].passed/a[1].completed-b[1].passed/b[1].completed||b[1].completed-a[1].completed)){
+ const chip=document.createElement('button')
+ chip.innerHTML=esc(name)+'<b>'+group.passed+'/'+group.completed+'</b>'
+ chip.classList.toggle('miss',group.passed!==group.completed)
+ chip.onclick=()=>{$('family').value=$('family').value===name?'':name;$('filter').value='tested';$('query').value='';filter()}
+ $('breakdown').append(chip)
+}
+let selection,step=0
+function badge(row){
+ const cls=!row||row.verdict==='budget'?'':row.verdict==='pass'?'pass':'fail'
+ return '<span class="tag '+cls+'">'+esc(row?.verdict??'Not run')+'</span>'
+}
+function render(){
+ const item=selection,row=cases.get(item?.id),panel=$('detail')
+ if(!item){panel.textContent='No matching scenarios';return}
+ const head='<div class="row"><small>'+esc(item.id)+' · '+item.split+'</small>'+badge(row)+'</div><h2>'+esc(item.request)+'</h2>'
+ const goal='<details><summary>Scoring criteria</summary><pre>'+esc(JSON.stringify(item.goal,null,2))+'</pre></details>'
+ if(!row){panel.innerHTML=head+(item.correction?'<p>'+esc(item.correction)+'</p>':'')+'<p>Not included in this run.</p>'+goal;return}
+ const n=row.rounds.length,turn=row.rounds[step],key=row.id+'-'+(step===n?'end':step)+'.jpg'
+ function dot(x,y){return [x,y].every(v=>Number.isFinite(v)&&v>=0&&v<=1000)?'<span class="dot" style="left:'+x/10+'%;top:'+y/10+'%"></span>':''}
+ const marks=(turn?.actions??[]).map(({args})=>dot(args.x,args.y)+dot(args.x1,args.y1)+dot(args.x2,args.y2)).join('')
+ const controls='<div class="row"><button id="prev" '+(step===0?'disabled':'')+'>← Previous</button><b>'+(turn?'Turn '+(step+1)+' / '+n:'Final screen')+'</b><button id="next" '+(step===n?'disabled':'')+'>Next →</button></div>'
+ const text=turn?turn.actions.map((a,i)=>a.name+'  '+JSON.stringify(a.args)+'\n'+(turn.outputs[i]??'')).join('\n'):'Final effect · '+row.effect
+ panel.innerHTML=head+(item.correction&&row.rounds.slice(0,step+1).some(r=>r.correction)?'<p>Correction · '+esc(item.correction)+'</p>':'')+
+   '<p class="minor">'+row.ms+' ms model time · '+row.moves+' tool actions'+(row.original?' · Previous result '+esc(row.original):'')+'</p>'+
+   controls+'<figure><img alt="Browser capture" src="'+esc(shots[key]??key)+'">'+marks+'</figure>'+
+   '<b>'+(turn?'Model decision · '+turn.ms+' ms':'Outcome')+'</b><pre>'+esc(text)+'</pre>'+goal+
+   '<details><summary>Observed state</summary><pre>'+esc(JSON.stringify(row.state,null,2))+'</pre></details>'
+ $('prev').onclick=()=>{step--;render()};$('next').onclick=()=>{step++;render()}
+}
+function filter(){
+ const mode=$('filter').value,q=$('query').value.trim().toLowerCase(),family=$('family').value
+ for(const button of $('breakdown').children)button.classList.toggle('on',button.firstChild.textContent===family)
+ const matches=(mode==='all'||mode==='holdout'?catalog:reviewed).filter(t=>
+  (!family||t.family===family)&&(!q||(t.request+' '+t.id+' '+(t.correction??'')).toLowerCase().includes(q))&&
+  (mode!=='fail'||!['pass','budget'].includes(cases.get(t.id)?.verdict))&&(mode!=='focus'||stats.focus.includes(t.id))&&(mode!=='holdout'||t.split==='holdout'))
+ $('count').textContent=matches.length+' / '+catalog.length
+ $('list').replaceChildren();$('list').scrollTop=0;selection=null;step=0
+ for(const item of matches){
+  const button=document.createElement('button')
+  button.innerHTML='<div class="row"><small>'+item.id+'</small>'+badge(cases.get(item.id))+'</div><span>'+esc(item.request)+'</span>'
+  button.onclick=()=>{$('list').querySelector('.on')?.classList.remove('on');button.classList.add('on');selection=item;step=0;render()}
+  $('list').append(button)
+ }
+ if(matches.length)$('list').firstChild.click();else render()
+}
+$('filter').onchange=$('family').onchange=$('query').oninput=filter;filter()
+</script></body></html>

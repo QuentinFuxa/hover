@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><title>Chat — Acme</title><link rel=stylesheet href=_base.css>
+<style>#wrap{display:flex;height:calc(100vh - 50px)}#side{width:230px;background:#3f0e40;color:#ddd;padding:12px}#side .s{padding:6px 10px;border-radius:6px;cursor:pointer}#side .s.on{background:#1164a3;color:#fff}
+#side .lab{margin:14px 0 4px;font-size:12px;text-transform:uppercase;opacity:.7}#main{flex:1;display:flex;flex-direction:column;background:#fff}#hd{padding:14px 18px;border-bottom:1px solid #eee;font-weight:600}
+#msgs{flex:1;overflow:auto;padding:16px 18px}.m{margin-bottom:12px}.m b{margin-right:6px}#box{padding:14px 18px;border-top:1px solid #eee}#box input{width:calc(100% - 26px)}
+#search{width:200px;margin-bottom:8px;padding:6px 10px;border-radius:6px;border:0}</style>
+<header>Acme workspace</header><div id=wrap><div id=side><input id=search placeholder="Search people & channels"><div class=lab>Channels</div><div id=ch></div><div class=lab>Direct messages</div><div id=dm></div></div>
+<div id=main><div id=hd></div><div id=msgs></div><div id=box><input id=inp placeholder="Message"></div></div></div>
+<script>const convs={'#general':[['Abel Martin','Shipping the demo video tomorrow 🎬'],['Lea Moreau','Nice!']],'#random':[['Hugo Simon','Who wants coffee?']],'#design':[['Ines Laurent','New mockups in Figma']],
+'Marius Dubois':[['Marius Dubois','Can you review my PR?']],'Marius Diaz':[['Marius Diaz','Are we still on for 3pm?']],'Dalia Ivers':[],'Abel Martin':[],'Lea Moreau':[]};
+let cur='#general',sent=[];function draw(){ch.innerHTML='';dm.innerHTML='';const q=search.value.toLowerCase();for(const k of Object.keys(convs)){if(q&&!k.toLowerCase().includes(q))continue;const d=document.createElement('div');d.className='s'+(k===cur?' on':'');d.textContent=k.startsWith('#')?k:'● '+k;d.onclick=()=>{cur=k;draw()};(k.startsWith('#')?ch:dm).appendChild(d)}
+hd.textContent=cur;msgs.innerHTML=convs[cur].map(m=>`<div class=m><b>${m[0]}</b>${m[1]}</div>`).join('');inp.placeholder='Message '+cur}
+search.oninput=draw;inp.onkeydown=e=>{if(e.key==='Enter'&&inp.value.trim()){convs[cur].push(['You',inp.value]);sent.push({to:cur,text:inp.value});inp.value='';draw()}};draw();
+window.__check=()=>{const r=sent.filter(s=>s.to==='Marius Diaz');return{done:r.length>0,success:r.length===1&&sent.length===1&&/5 min/i.test(r[0].text),detail:{sent}}};</script>

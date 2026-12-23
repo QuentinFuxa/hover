@@ -1,0 +1,12 @@
+[
+  {"name": "textedit-add", "app": "com.apple.TextEdit", "file": "Shopping list\n- Bread\n- Apples", "say": "In the background, add a last line saying - Milk to the document in TextEdit.", "text": "- Apples\n- Milk"},
+  {"name": "textedit-fr", "app": "com.apple.TextEdit", "file": "Le chat dort sur le canapé.", "say": "En arrière-plan, remplace tout le texte du document dans TextEdit par : Le chien court dans le jardin.", "text": "Le chien court dans le jardin."},
+  {"name": "textedit-read", "app": "com.apple.TextEdit", "file": "Meeting notes\nThe launch moved to 14 March.\nBudget: 12,400 euros.", "say": "In the background, tell me the launch date written in the TextEdit document.", "answer": "14"},
+  {"name": "calculator", "app": "com.apple.calculator", "say": "In the background, compute 37 times 48 in Calculator and tell me the result.", "answer": "1776"},
+  {"name": "calculator-fr", "app": "com.apple.calculator", "say": "En arrière-plan, calcule 125 plus 378 dans Calculator et dis-moi le résultat.", "answer": "503"},
+  {"name": "safari-form", "app": "com.apple.Safari", "page": "form-replace.html", "say": "In the background, in Safari, change my name to Jonathan Smith on the open page and save.", "check": true},
+  {"name": "safari-switch", "app": "com.apple.Safari", "page": "settings-switch.html", "say": "En arrière-plan, dans Safari, désactive les notifications sonores sur la page ouverte.", "check": true},
+  {"name": "safari-list", "app": "com.apple.Safari", "page": "long-list.html", "say": "In the background, in Safari, open the conversation with Dalia Ivers on the open page.", "check": true},
+  {"name": "safari-research", "app": "com.apple.Safari", "page": "form-replace.html", "say": "In the background, look up in which year the Eiffel Tower was completed and tell me.", "answer": "1889"},
+  {"name": "current-window", "app": "com.apple.TextEdit", "file": "Meeting notes\nThe launch moved to 14 March.", "front": true, "say": "En arrière-plan, dis-moi la date de lancement écrite dans cette fenêtre.", "answer": "14"}
+]

@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><title>Tiles</title><link rel=stylesheet href=_base.css>
+<style>#veil{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
+#dlg{background:#fff;border-radius:16px;padding:28px 32px;width:420px;transform:translateY(120px) scale(.8);opacity:.2;transition:transform .45s ease-out,opacity .45s ease-out}
+#veil.on{display:flex}#veil.on #dlg.in{transform:none;opacity:1}</style>
+<header>Tiles <button id=ng style="float:right">New Game</button></header>
+<main><div class=card><p>Score: <b id=sc>1820</b></p><div style="display:grid;grid-template-columns:repeat(4,70px);gap:8px">
+<div style="height:70px;background:#eee4da"></div><div style="height:70px;background:#ede0c8"></div><div style="height:70px;background:#f2b179"></div><div style="height:70px;background:#eee4da"></div></div></div></main>
+<div id=veil><div id=dlg><h3>Start a new game?</h3><p>Your current game will be lost.</p>
+<div style="display:flex;justify-content:space-between;margin-top:22px"><button id=cancel>Cancel</button><button id=go class=primary>Start New Game</button></div></div></div>
+<script>let started=false,cancels=0;ng.onclick=()=>{veil.classList.add('on');setTimeout(()=>dlg.classList.add('in'),30)};
+cancel.onclick=()=>{cancels++;veil.classList.remove('on');dlg.classList.remove('in')};go.onclick=()=>{started=true;sc.textContent='0';veil.classList.remove('on');dlg.classList.remove('in')};
+window.__check=()=>({done:started,success:started&&cancels===0,detail:{started,cancels}});</script>

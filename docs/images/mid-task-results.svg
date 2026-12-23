@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" role="img" aria-label="Success by what the user says during a task, main then this branch: Question, the task still succeeds: 0/50 then 42/50; Question, answered without stopping the task: 0/50 then 50/50; Correction, the task succeeds, corrected: 18/30 then 22/27; “Thanks”, “ok perfect”, the task still succeeds: 12/12 then 10/12.">
+<defs><style>@font-face{font-family:"Plus Jakarta Sans";src:url("../../Resources/Fonts/PlusJakartaSans.ttf");font-weight:200 800}
+text{font-family:"Plus Jakarta Sans",system-ui,sans-serif}</style></defs>
+<rect width="1000" height="470" fill="#fff"/>
+<text x="40" y="42" font-size="22" font-weight="700" text-anchor="start" fill="#0F0E12">Tasks where the user speaks in the middle</text>
+<rect x="400" y="60" width="14" height="14" rx="3" fill="#8C8799"/>
+<text x="422" y="73" font-size="16" font-weight="500" text-anchor="start" fill="#0F0E12">main</text>
+<rect x="490" y="60" width="14" height="14" rx="3" fill="#430693"/>
+<text x="512" y="73" font-size="16" font-weight="500" text-anchor="start" fill="#0F0E12">this branch</text>
+<path d="M400.0 96V430" stroke="#A9A4B3" stroke-width="1"/>
+<text x="400.0" y="452" font-size="14" font-weight="500" text-anchor="middle" fill="#5E5A66">0%</text>
+<path d="M525.0 96V430" stroke="#E7E4EC" stroke-width="1"/>
+<text x="525.0" y="452" font-size="14" font-weight="500" text-anchor="middle" fill="#5E5A66">25%</text>
+<path d="M650.0 96V430" stroke="#E7E4EC" stroke-width="1"/>
+<text x="650.0" y="452" font-size="14" font-weight="500" text-anchor="middle" fill="#5E5A66">50%</text>
+<path d="M775.0 96V430" stroke="#E7E4EC" stroke-width="1"/>
+<text x="775.0" y="452" font-size="14" font-weight="500" text-anchor="middle" fill="#5E5A66">75%</text>
+<path d="M900.0 96V430" stroke="#E7E4EC" stroke-width="1"/>
+<text x="900.0" y="452" font-size="14" font-weight="500" text-anchor="middle" fill="#5E5A66">100%</text>
+<text x="380" y="125" font-size="17" font-weight="700" text-anchor="end" fill="#0F0E12">Question</text>
+<text x="380" y="147" font-size="15" font-weight="500" text-anchor="end" fill="#5E5A66">the task still succeeds</text>
+<text x="410.0" y="122" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">0/50</text>
+<path d="M400 130h416.0a4 4 0 0 1 4 4v16a4 4 0 0 1 -4 4H400z" fill="#430693"/>
+<text x="830.0" y="148" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">42/50</text>
+<text x="380" y="209" font-size="17" font-weight="700" text-anchor="end" fill="#0F0E12">Question</text>
+<text x="380" y="231" font-size="15" font-weight="500" text-anchor="end" fill="#5E5A66">answered without stopping the task</text>
+<text x="410.0" y="206" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">0/50</text>
+<path d="M400 214h496.0a4 4 0 0 1 4 4v16a4 4 0 0 1 -4 4H400z" fill="#430693"/>
+<text x="910.0" y="232" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">50/50</text>
+<text x="380" y="293" font-size="17" font-weight="700" text-anchor="end" fill="#0F0E12">Correction</text>
+<text x="380" y="315" font-size="15" font-weight="500" text-anchor="end" fill="#5E5A66">the task succeeds, corrected</text>
+<path d="M400 272h296.0a4 4 0 0 1 4 4v16a4 4 0 0 1 -4 4H400z" fill="#8C8799"/>
+<text x="710.0" y="290" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">18/30</text>
+<path d="M400 298h403.4a4 4 0 0 1 4 4v16a4 4 0 0 1 -4 4H400z" fill="#430693"/>
+<text x="817.4074074074074" y="316" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">22/27</text>
+<text x="380" y="377" font-size="17" font-weight="700" text-anchor="end" fill="#0F0E12">“Thanks”, “ok perfect”</text>
+<text x="380" y="399" font-size="15" font-weight="500" text-anchor="end" fill="#5E5A66">the task still succeeds</text>
+<path d="M400 356h496.0a4 4 0 0 1 4 4v16a4 4 0 0 1 -4 4H400z" fill="#8C8799"/>
+<text x="910.0" y="374" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">12/12</text>
+<path d="M400 382h412.7a4 4 0 0 1 4 4v16a4 4 0 0 1 -4 4H400z" fill="#430693"/>
+<text x="826.6666666666667" y="400" font-size="16" font-weight="700" text-anchor="start" fill="#0F0E12">10/12</text>
+</svg>

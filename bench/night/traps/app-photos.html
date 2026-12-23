@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><title>Photos — New album</title><link rel=stylesheet href=_base.css>
+<style>#g{display:grid;grid-template-columns:repeat(3,150px);gap:10px}.t{width:150px;height:150px;border-radius:10px;background:#fff;font-size:84px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;border:3px solid transparent}
+.t.sel{border-color:#2f6df6;background:#eaf1ff}.t.sel:after{content:"✓";position:absolute;top:6px;left:8px;font-size:20px;color:#fff;background:#2f6df6;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center}</style>
+<header>Photos · New album</header><main><p>Pick the photos for the album, then add them.</p><div id=g></div><p><button id=add class=primary>Add to album</button></p><p id=msg></p></main>
+<script>const items=['🚲','🚗','🌳','🚲','🏠','🐕','🚲','🚌','🌻'];g.innerHTML=items.map((e,i)=>`<div class=t data-i=${i}>${e}</div>`).join('');
+let clicks=0;g.onclick=e=>{const t=e.target.closest('.t');if(!t)return;clicks++;t.classList.toggle('sel')};let added=null;
+add.onclick=()=>{added=[...document.querySelectorAll('.t.sel')].map(t=>+t.dataset.i);msg.textContent=added.length+' photos added.'};
+window.__check=()=>({done:added!==null,success:added!==null&&JSON.stringify(added.sort())===JSON.stringify([0,3,6]),detail:{added,clicks}});</script>

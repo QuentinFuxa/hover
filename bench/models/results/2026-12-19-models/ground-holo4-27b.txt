@@ -1,0 +1,32 @@
+✗  581, 135  box  604- 656, 120- 150  wiki-dell.png · Clique sur l'onglet Modifier
+✓  298, 135  box  282- 317, 120- 150  wiki-dell.png · Clique sur l'onglet Discussion
+✓  807,  32  box  777- 835,  23-  38  wiki-dell.png · Clique sur le lien Créer un compte
+✓  472,  30  box  448- 501,  16-  45  wiki-dell.png · Clique sur le bouton Rechercher
+✓  145, 305  box  120- 232, 289- 315  wiki-dell.png · Dans le sommaire, clique sur Développement
+✓  686, 135  box  664- 714, 120- 150  wiki-dell.png · Clique sur Voir l'historique
+✓  715, 100  box  680- 753,  87- 116  wiki-dell.png · Clique sur le bouton des langues (34 langues)
+✗  774, 502  box  780- 880, 492- 512  wiki-dell.png · Dans Apparence, choisis le thème Sombre
+✗  774, 267  box  780- 880, 257- 277  wiki-dell.png · Clique sur Taille du texte Grande
+✓   74, 132  box   52-  95, 118- 148  github-dell.png · Click the Issues tab
+✓  206, 132  box  185- 232, 118- 148  github-dell.png · Click the Actions tab
+✓  731, 185  box  709- 760, 174- 200  github-dell.png · Click the Fork button
+✓  624, 254  box  598- 654, 242- 271  github-dell.png · Click the green Code button
+✓  539, 256  box  504- 584, 243- 270  github-dell.png · Click the Go to file search box
+✓  777,  49  box  750- 808,  30-  67  2048-dell.png · Click the New Game button
+✗  598, 161  box  626- 695, 144- 180  wiki-mac.png · Clique sur l'onglet Modifier
+✓  244, 162  box  222- 268, 144- 180  wiki-mac.png · Clique sur l'onglet Discussion
+✓  862,  36  box  820- 898,  28-  46  wiki-mac.png · Clique sur le lien Créer un compte
+✓  506,  36  box  472- 542,  19-  54  wiki-mac.png · Clique sur le bouton Rechercher
+✓   74, 381  box   42- 156, 365- 396  wiki-mac.png · Dans le sommaire, clique sur Développement
+✓  738, 161  box  706- 772, 144- 180  wiki-mac.png · Clique sur Voir l'historique
+✓  774, 121  box  728- 825, 104- 140  wiki-mac.png · Clique sur le bouton des langues (34 langues)
+✗  851, 601  box  861- 958, 590- 615  wiki-mac.png · Dans Apparence, choisis le thème Sombre
+✗  850, 320  box  861- 958, 308- 333  wiki-mac.png · Clique sur Taille du texte Grande
+✓   94, 159  box   69- 127, 142- 178  github-mac.png · Click the Issues tab
+✓  275, 160  box  246- 309, 142- 178  github-mac.png · Click the Actions tab
+✓  810, 222  box  779- 846, 209- 240  github-mac.png · Click the Fork button
+✓  665, 307  box  630- 706, 290- 326  github-mac.png · Click the green Code button
+✓  555, 307  box  506- 613, 291- 324  github-mac.png · Click the Go to file search box
+✓  703,  57  box  667- 744,  36-  80  2048-mac.png · Click the New Game button
+served by api.hcompany.ai
+HITS 24/30 (80%) · median 1321 ms · width 1120

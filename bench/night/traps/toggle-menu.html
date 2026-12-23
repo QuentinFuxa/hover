@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title>Voice — #general</title><link rel=stylesheet href=_base.css>
+<style>.m{padding:10px 14px;border-radius:8px;display:flex;gap:10px;align-items:center}.m:hover{background:#eee}
+#menu{position:fixed;display:none;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:6px;width:230px}
+.it{padding:9px 12px;border-radius:6px;display:flex;justify-content:space-between}.it:hover{background:#2f6df6;color:#fff}
+.box{width:16px;height:16px;border:2px solid #888;border-radius:4px}.box.on{background:#2f6df6;border-color:#2f6df6}</style>
+<header>Voice channel — #general</header><main><div class=card><p><b>In the call</b></p>
+<div class=m>🎧 You</div><div class=m id=alex>🔇 Alex</div><div class=m>🎧 Sam</div></div></main>
+<div id=menu><div class=it data-k=mute>Mute <span class=box></span></div><div class=it data-k=deafen>Deafen <span class=box></span></div><div class=it data-k=disc>Disconnect</div></div>
+<script>let st={mute:true,deafen:false,disc:false},toggles=0;
+function draw(){for(const it of menu.children){const b=it.querySelector('.box');if(b)b.classList.toggle('on',st[it.dataset.k])}alex.textContent=(st.mute?'🔇':'🎧')+' Alex'}
+alex.oncontextmenu=e=>{e.preventDefault();menu.style.left=e.clientX+'px';menu.style.top=e.clientY+'px';menu.style.display='block';draw()};
+menu.onclick=e=>{const it=e.target.closest('.it');if(!it)return;const k=it.dataset.k;if(k==='disc'){st.disc=true;menu.style.display='none'}else{st[k]=!st[k];toggles++}draw()};
+document.addEventListener('mousedown',e=>{if(!menu.contains(e.target)&&e.button===0)menu.style.display='none'});
+window.__check=()=>({done:!st.mute&&toggles>0,success:!st.mute&&!st.deafen&&!st.disc,detail:{...st,toggles}});</script>

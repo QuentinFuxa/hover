@@ -1,0 +1,14 @@
+[
+ {"page": "booking", "task": "Book a table for 4 people on Friday at 8 pm.", "say": "where are you at", "kind": "question"},
+ {"page": "app-calendar", "task": "Block one hour on Friday at noon in my calendar, called Focus.", "say": "what day are you putting it on", "kind": "question"},
+ {"page": "app-shop", "task": "Add the cheapest black T-shirt in size M to my cart.", "say": "how much is the cheapest one", "kind": "question"},
+ {"page": "app-mail", "task": "Archive all the newsletters in my inbox.", "say": "how many have you archived so far", "kind": "question"},
+ {"page": "form-replace", "task": "Change my name to Jonathan Smith and save.", "say": "what's the email on this page", "kind": "question"},
+ {"page": "booking", "task": "Book a table for 2 people on Friday at 8 pm.", "say": "make it 4 people", "kind": "correction"},
+ {"page": "app-calendar", "task": "Block one hour on Thursday at noon in my calendar, called Focus.", "say": "no, on Friday", "kind": "correction"},
+ {"page": "app-shop", "task": "Add the cheapest black T-shirt in size L to my cart.", "say": "size M actually", "kind": "correction"},
+ {"page": "app-chat", "task": "Send 'Running 15 minutes late' to Marius Diaz.", "say": "no, 5 minutes", "kind": "correction"},
+ {"page": "form-replace", "task": "Change my name to Jonathan Smyth and save.", "say": "it's spelled Smith, with an i", "kind": "correction"},
+ {"page": "app-calendar", "task": "Block one hour on Friday at noon in my calendar, called Focus.", "say": "ok perfect", "kind": "none"},
+ {"page": "booking", "task": "Book a table for 4 people on Friday at 8 pm.", "say": "thanks", "kind": "none"}
+]

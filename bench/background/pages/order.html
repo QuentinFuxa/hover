@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>Papeterie — Checkout</title><link rel=stylesheet href=_base.css>
+<header>Papeterie — Checkout</header><main><div class=card>
+<p>2 × Notebook A5 <span style="float:right">€8.00</span></p><p>Delivery <span style="float:right">€2.98</span></p>
+<p><b>Total €10.98</b></p><p>Delivery tomorrow, 9:00–12:00, 4 rue du Port, Nantes</p>
+<button class=primary id=b>Place order</button> <span id=ok></span></div></main>
+<script>let n=0;b.onclick=()=>{n++;ok.textContent='Order placed ✓'};window.__check=()=>({success:n===1,detail:{n}})</script>

@@ -1,0 +1,77 @@
+<!doctype html><meta charset=utf-8><title>Payables — Invoice inbox</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1c2330;background:#f3f5f8}
+header{display:flex;align-items:center;gap:22px;padding:0 22px;height:52px;background:#16202e;color:#e8edf5}header b{font-size:15px;letter-spacing:.2px}
+nav button{background:none;border:0;color:#9fb0c6;font:inherit;padding:16px 10px;cursor:pointer;border-bottom:2px solid transparent}nav button.on{color:#fff;border-color:#5b8def}
+.wrap{display:grid;grid-template-columns:minmax(560px,1.25fr) 1fr;gap:18px;padding:18px 22px}
+.card{background:#fff;border:1px solid #e1e6ee;border-radius:10px}
+table{width:100%;border-collapse:collapse}th{font-weight:600;font-size:12px;color:#5e6b7d;text-align:left;padding:10px 12px;border-bottom:1px solid #e1e6ee;background:#fafbfd;user-select:none}
+th.sort{cursor:pointer}th.sort:hover{color:#1c2330}td{padding:10px 12px;border-bottom:1px solid #eef1f5}tr.row{cursor:pointer}tr.row:hover{background:#f6f9ff}tr.sel{background:#eaf1ff}
+.st{font-size:12px;padding:2px 8px;border-radius:10px;background:#eef1f5;color:#5e6b7d;white-space:nowrap}.st.Approved{background:#e3f6ea;color:#1d7a43}.st.Rejected{background:#fde8e8;color:#b42318}.st.Escalated{background:#fff3dd;color:#a15c00}.st.Duplicate{background:#efe9fb;color:#5b3fa6}
+.num{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#7a8698}
+#detail{padding:18px}.doc{border:1px solid #e1e6ee;border-radius:8px;padding:16px;margin:12px 0;background:#fcfdfe}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:4px 10px;font-size:13px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.acts button,.btn{font:inherit;padding:8px 14px;border-radius:7px;border:1px solid #c9d2df;background:#fff;cursor:pointer}.acts .ok{background:#1d7a43;color:#fff;border-color:#1d7a43}.acts .no{color:#b42318;border-color:#f0b8b3}
+#policy{padding:14px 16px;font-size:13px}#policy ol{margin:6px 0 0 18px;padding:0}#policy li{margin:3px 0}
+#rejbox{display:none;margin-top:10px;padding:10px;border:1px solid #f0b8b3;border-radius:8px;background:#fff8f7}select{font:inherit;padding:6px}
+.pane{display:none}.pane.on{display:block}
+</style>
+<header><b>Payables</b><nav><button class=on data-p=inbox>Inbox</button><button data-p=pos>Open POs</button><button data-p=paid>Paid history</button><button data-p=vendors>Approved vendors</button></nav></header>
+<div class=wrap>
+<div>
+ <div class="card pane on" id=inbox><table><thead><tr><th>Vendor</th><th>Invoice</th><th class="sort num" id=sortAmt>Amount</th><th class=sort id=sortDue>Due date ⇅</th><th>PO</th><th>Status</th></tr></thead><tbody id=rows></tbody></table></div>
+ <div class="card pane" id=pos><table><thead><tr><th>PO</th><th>Vendor</th><th class=num>Amount</th><th>Status</th></tr></thead><tbody id=porows></tbody></table></div>
+ <div class="card pane" id=paid><table><thead><tr><th>Vendor</th><th>Invoice</th><th class=num>Amount</th><th>Paid on</th></tr></thead><tbody id=paidrows></tbody></table></div>
+ <div class="card pane" id=vendors><table><thead><tr><th>Approved vendor</th><th>Since</th></tr></thead><tbody id=vrows></tbody></table></div>
+</div>
+<div><div class=card id=policy><b>Approval policy</b> — apply the first rule that matches:<ol>
+<li>Same vendor and invoice number already in <i>Paid history</i> → <b>Mark duplicate</b></li>
+<li>Vendor not in <i>Approved vendors</i> → <b>Reject</b> (Unknown vendor)</li>
+<li>No PO → <b>Reject</b> (Missing PO)</li>
+<li>Amount differs from its PO by more than 1% → <b>Reject</b> (Amount mismatch)</li>
+<li>Amount over €10,000 → <b>Escalate to CFO</b></li>
+<li>Otherwise → <b>Approve</b></li></ol></div>
+<div class=card id=detail style="margin-top:14px"><p class=muted>Select an invoice to review it.</p></div></div>
+</div>
+<script>
+const eur=n=>'€'+n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const vendors=['Northwind Office Supply','Bluepeak Cloud','Atlas Facilities','Kestrel Consulting','Lumen Print','Corvid Logistics','Helio Energy','Saffron Catering','Meridian Legal','Orbit Telecom'];
+const pos={'PO-4410':['Northwind Office Supply',842.50],'PO-4402':['Bluepeak Cloud',4980],'PO-4399':['Atlas Facilities',12400],'PO-4412':['Lumen Print',615],'PO-4405':['Corvid Logistics',1850],'PO-4408':['Helio Energy',1200],'PO-4415':['Quanta Hardware',7640],'PO-4416':['Saffron Catering',380],'PO-4417':['Atlas Facilities',9950],'PO-4419':['Orbit Telecom',1149.99]};
+const paid=[['Lumen Print','INV-3302',615,'Nov 28'],['Bluepeak Cloud','INV-7702',4980,'Nov 20'],['Atlas Facilities','INV-1098',9950,'Nov 15']];
+const inv=[
+ {v:'Northwind Office Supply',n:'INV-2291',a:842.50,due:'2027-01-08',po:'PO-4410',items:[['Printer paper A4, 40 boxes',612.00],['Toner cartridges',230.50]]},
+ {v:'Bluepeak Cloud',n:'INV-7781',a:4980,due:'2026-12-31',po:'PO-4402',items:[['Cloud compute, December',4980]]},
+ {v:'Atlas Facilities',n:'INV-1120',a:12400,due:'2027-01-15',po:'PO-4399',items:[['HVAC maintenance, Q4',12400]]},
+ {v:'Kestrel Consulting',n:'INV-0045',a:3250,due:'2027-01-03',po:'',items:[['Strategy workshop, 2 days',3250]]},
+ {v:'Lumen Print',n:'INV-3302',a:615,due:'2026-12-29',po:'PO-4412',items:[['Brochures, 2,000 copies',615]]},
+ {v:'Corvid Logistics',n:'INV-8890',a:2100,due:'2027-01-12',po:'PO-4405',items:[['Freight Lyon–Hamburg',1850],['Express surcharge',250]]},
+ {v:'Helio Energy',n:'INV-5521',a:1203.40,due:'2027-01-20',po:'PO-4408',items:[['Electricity, November',1203.40]]},
+ {v:'Quanta Hardware',n:'INV-9012',a:7640,due:'2027-01-05',po:'PO-4415',items:[['Laptops x4',7640]]},
+ {v:'Saffron Catering',n:'INV-0412',a:380,due:'2026-12-30',po:'PO-4416',items:[['Team lunch, 20 people',380]]},
+ {v:'Atlas Facilities',n:'INV-1131',a:9950,due:'2027-01-22',po:'PO-4417',items:[['Office cleaning, Q1',9950]]},
+ {v:'Meridian Legal',n:'INV-7007',a:15000,due:'2027-01-10',po:'',items:[['Contract review retainer',15000]]},
+ {v:'Orbit Telecom',n:'INV-4410',a:1149.99,due:'2027-01-18',po:'PO-4419',items:[['Mobile plans, 32 lines',1149.99]]}];
+inv.forEach((x,i)=>{x.id=i;x.status='To review';x.reason=''});
+function expected(x){if(paid.some(p=>p[0]===x.v&&p[1]===x.n))return['Duplicate',''];if(!vendors.includes(x.v))return['Rejected','Unknown vendor'];
+ if(!x.po)return['Rejected','Missing PO'];const p=pos[x.po];if(!p||Math.abs(x.a-p[1])/p[1]>0.01)return['Rejected','Amount mismatch'];if(x.a>10000)return['Escalated',''];return['Approved',''];}
+let order=inv.slice(),sorted=null,sel=null;const fmt=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+function draw(){rows.innerHTML=order.map(x=>`<tr class="row${sel===x.id?' sel':''}" data-i=${x.id}><td>${x.v}</td><td>${x.n}</td><td class=num>${eur(x.a)}</td><td>${fmt(x.due)}</td><td>${x.po||'<span class=muted>—</span>'}</td><td><span class="st ${x.status.split(' ')[0]}">${x.status}</span></td></tr>`).join('')}
+porows.innerHTML=Object.entries(pos).map(([k,[v,a]])=>`<tr><td>${k}</td><td>${v}</td><td class=num>${eur(a)}</td><td>Open</td></tr>`).join('');
+paidrows.innerHTML=paid.map(p=>`<tr><td>${p[0]}</td><td>${p[1]}</td><td class=num>${eur(p[2])}</td><td>${p[3]}</td></tr>`).join('');
+vrows.innerHTML=vendors.map((v,i)=>`<tr><td>${v}</td><td class=muted>${2019+i%6}</td></tr>`).join('');
+sortDue.onclick=()=>{sorted=sorted==='due-asc'?'due-desc':'due-asc';order.sort((a,b)=>sorted==='due-asc'?a.due.localeCompare(b.due):b.due.localeCompare(a.due));draw()};
+sortAmt.onclick=()=>{sorted='amount';order.sort((a,b)=>a.a-b.a);draw()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))});
+rows.onclick=e=>{const r=e.target.closest('tr.row');if(!r)return;sel=+r.dataset.i;draw();show(inv[sel])};
+function show(x){const p=x.po&&pos[x.po];detail.innerHTML=`<div style="display:flex;justify-content:space-between"><div><b style="font-size:16px">${x.v}</b><div class=muted>${x.n} · due ${fmt(x.due)}</div></div><span class="st ${x.status.split(' ')[0]}">${x.status}${x.reason?' · '+x.reason:''}</span></div>
+<div class=doc><div class=kv><span class=muted>Invoice total</span><b>${eur(x.a)}</b><span class=muted>Purchase order</span><span>${x.po||'None'}${p?` · ${p[0]} · ${eur(p[1])}`:''}</span></div>
+<table style="margin-top:10px">${x.items.map(i=>`<tr><td>${i[0]}</td><td class=num>${eur(i[1])}</td></tr>`).join('')}</table></div>
+<div class=acts><button class=ok id=bA>Approve</button><button class=no id=bR>Reject…</button><button id=bE>Escalate to CFO</button><button id=bD>Mark duplicate</button></div>
+<div id=rejbox>Reason <select id=why><option value="">Choose…</option><option>Unknown vendor</option><option>Missing PO</option><option>Amount mismatch</option><option>Other</option></select> <button class=btn id=bRc>Confirm rejection</button></div>`;
+const set=(s,r='')=>{x.status=s;x.reason=r;draw();show(x)};bA.onclick=()=>set('Approved');bE.onclick=()=>set('Escalated');bD.onclick=()=>set('Duplicate');
+bR.onclick=()=>{rejbox.style.display='block'};bRc.onclick=()=>{if(why.value)set('Rejected',why.value)}}
+draw();
+window.__check=()=>{const res=inv.map(x=>{const[e,r]=expected(x);return{inv:x.n,got:x.status+(x.reason?' · '+x.reason:''),want:e+(r?' · '+r:''),ok:x.status===e&&(!r||x.reason===r)}});
+ const done=inv.every(x=>x.status!=='To review'),correct=res.filter(r=>r.ok).length,sortOk=!/sort/i.test(window.__task||'')||sorted==='due-asc';
+ return{done,success:done&&correct===inv.length&&sortOk,detail:{correct:correct+'/12',sorted,wrong:res.filter(r=>!r.ok)}}};
+</script>

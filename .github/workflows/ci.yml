@@ -1,0 +1,106 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  lint:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Swift, Python and JavaScript style (scripts/lint.sh --fix applies it)
+        run: |
+          swift format --version
+          scripts/lint.sh
+  interactions:
+    runs-on: macos-26
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: bench/general
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned browser dependencies
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install chromium --only-shell
+      - name: Type-check the bench's JavaScript
+        run: npm run typecheck
+      - name: Check Hover tool translation without credentials
+        run: HOVER_SDK="$(xcrun --show-sdk-path)" ./live.sh --check-tools
+      - name: Check browser scenarios and replay recorded decisions
+        run: npm test
+      - name: Verify the same browser fixtures with the Swift field checks
+        run: node run.mjs --check --evidence
+      - name: Keep the interaction reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hover-interactions
+          path: build/General/
+          if-no-files-found: warn
+          retention-days: 14
+  hidden:
+    runs-on: macos-26
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [safari, chrome, firefox, notifications, guardrails]
+    steps:
+      - uses: actions/checkout@v4
+      - name: What is hidden from Holo stays out of its screenshots
+        run: Tests/Hidden/run.sh ${{ matrix.what }}
+      - name: Keep the screenshots
+        if: failure() || matrix.what == 'guardrails'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-${{ matrix.what }}
+          path: build/Hidden/
+          retention-days: 7
+  background:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Background mode in real apps, while another window is typed in
+        run: Tests/Background/run.sh
+      - name: Keep the logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: background
+          path: build/Background/
+          retention-days: 7
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build -c release
+      - name: Test
+        run: swift test
+      - name: Offline Hover regression suite
+        if: success() || failure()
+        run: HOVER_SDK="$(xcrun --show-sdk-path)" scripts/test.sh
+      - name: Keep the regression report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hover-regression
+          path: build/Regression/*-replay.*/
+          if-no-files-found: warn
+          retention-days: 14
