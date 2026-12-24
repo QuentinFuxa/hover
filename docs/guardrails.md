@@ -2,7 +2,7 @@
 
 Before an action that cannot be undone, or that reaches other people, Hover stops, says exactly what it is about to do and
 waits: “Send this email to Camille?”, *Click on “Send” in Mail*. There is no countdown and nothing goes by itself, even when
-the request already asked for it. Answer by voice, in the text field, or with the buttons next to the target:
+the request already asked for it. Answer by voice, in the text field, or with the buttons under the orb, while a ring marks the target:
 
 - **yes** does that one action, after a check that the window and the target are still the same;
 - **no**, Esc or “stop” cancels it, and Hover does not try another way to do it: if Holo comes back to it, the task ends there;

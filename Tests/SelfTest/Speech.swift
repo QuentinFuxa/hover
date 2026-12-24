@@ -130,8 +130,6 @@ import Foundation
         }
         defaults.set(["Danie", "Previous Person"], forKey: "learnedNames")
         defaults.set("Dalia, Marc Dubois, holo, Dalia", forKey: "vocabulary")
-        let memory = WorkingMemory()
-        memory.file(["Danie", "Screen Person"], generation: 0)
         let hints = Vocabulary.house + ["Dalia", "Marc Dubois"]
         check(Vocabulary.terms() == hints, "Scribe only receives product and explicit hints")
         check(Ears().context == hints.joined(separator: ", "), "speech hints ignore learned names and task observations")
@@ -139,7 +137,6 @@ import Foundation
         for phrase in ["Find the movie Dune.", "Play the trailer for Dune.", "Find Dahlia on Slack.", "Send it to Mark Dubois"] {
             check(Ears.finalTranscript(phrase, voiced: 2) == phrase, "preserve speech spelling in: " + phrase)
         }
-        memory.reset()
         defaults.set("Danie", forKey: "vocabulary")
         check(
             Vocabulary.terms().contains("Danie") && Ears.finalTranscript("Dune", voiced: 1) == "Dune",

@@ -151,7 +151,7 @@ node run.mjs --check --long
 The 6 development scenes take up to 240 model calls per run, past the default budget of 80.
 
 `--history` sets what happens to old rounds: `record` (the default, as in the app's
-`historyRecord`: one line per dropped tool call), `drop` (no record), or `full` (none
+`historyRecord`: one line per dropped tool call and screen), `drop` (no record), or `full` (none
 dropped, to measure what dropping costs). `--images cache` lets earlier screenshots
 pile up to 5 (the H API takes at most 5 images per prompt), at full size, before going
 back to Hover's 3 and shrinking the older ones. Two requests in three then extend the

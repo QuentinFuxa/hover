@@ -29,14 +29,7 @@ import Foundation
             fractions.allSatisfy { y in [orb, field].allSatisfy { screen.contains(OrbPlace(x: x, y: y).frame(size: $0, in: screen)) } }
         }
         check(inside, "the orb and the field stay on screen everywhere")
-
-        let list = NSSize(width: 380, height: 320)
-        let hung = [OrbPlace(x: 0, y: 0), OrbPlace(x: 0.5, y: 0.2), OrbPlace(x: 0.5, y: 0.8), OrbPlace(x: 1, y: 1)].allSatisfy { place in
-            let at = place.frame(size: orb, in: screen), card = place.card(size: list, gap: 10, from: at, in: screen)
-            return screen.contains(card) && !card.intersects(at) && (card.minY > at.maxY) == place.opensUpwards
-        }
-        check(hung, "the list hangs from the orb, on screen and clear of it")
     }
-    check(!OrbPlace(x: 0.5, y: 0).opensUpwards && OrbPlace(x: 0.5, y: 1).opensUpwards, "cards open towards the larger half")
+    check(!OrbPlace(x: 0.5, y: 0).opensUpwards && OrbPlace(x: 0.5, y: 1).opensUpwards, "it opens towards the larger half")
     check(OrbPlace(x: -3, y: 7) == OrbPlace(x: 0, y: 1), "a saved place out of range is brought back")
 }

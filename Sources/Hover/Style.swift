@@ -12,17 +12,22 @@ enum H {
     }
     static let ink = hex(0x0A0A0A)
     static let graphite = hex(0x1F1F1E)
+    /// The orb and everything that comes out of it.
+    static let body = hex(0x131312)
     static let steel = hex(0x8A8A8A)
     static let limestone = hex(0xE6E5E2)
     static let paper = NSColor.white
     /// Accent strokes, dots and progress on Ink.
     static let iris300 = hex(0x9A5BEC)
     static let iris200 = hex(0xC2A0EE)
+    /// Something failed.
+    static let alarm = hex(0xFA8C8C)
 
     /// Holo Work's agent pointer: a black rounded arrow with a purple edge.
     enum Pointer {
         static let edge = hex(0xB48CF5)
         static let body = hex(0x111114)
+        /// The microphone while it hears the user.
         static let spark = hex(0x7C3AED)
         /// "M6 5 L19.5 10.8 L13.4 13 L11 19 Z" in a 26-unit box (y down), drawn at 32 pt.
         static let scale: CGFloat = 32.0 / 26.0
@@ -40,7 +45,6 @@ enum H {
         }
         static let edgeWidth: CGFloat = 5.2 * scale
         static let bodyWidth: CGFloat = 2.6 * scale
-        static let pressMs = 320.0
     }
 
     /// cubic-bezier(.23, 1, .32, 1): the house ease for every transition.
@@ -88,53 +92,5 @@ class LayerView: NSView {
         let s = window?.backingScaleFactor ?? 2
         func walk(_ l: CALayer) { l.contentsScale = s; l.sublayers?.forEach(walk) }
         if let layer { walk(layer) }
-    }
-}
-
-/// A symbol centred on what it draws. An image view centres its box, which leaves room for the text baseline: the
-/// microphone sat off the middle of its disc.
-final class SymbolView: NSView {
-    /// The symbol without the clear margins around it.
-    private var symbol: NSImage?
-
-    func show(_ name: String, size: CGFloat, weight: NSFont.Weight, color: NSColor, label: String) {
-        let style = NSImage.SymbolConfiguration(pointSize: size, weight: weight).applying(.init(paletteColors: [color]))
-        symbol = NSImage(systemSymbolName: name, accessibilityDescription: label)?.withSymbolConfiguration(style).flatMap(Self.trimmed)
-        setAccessibilityLabel(label)
-        needsDisplay = true
-    }
-
-    private static func trimmed(_ image: NSImage) -> NSImage? {
-        let grain: CGFloat = 8
-        let w = Int(ceil(image.size.width * grain)), h = Int(ceil(image.size.height * grain))
-        guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
-            let context = CGContext(
-                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return image }
-        context.scaleBy(x: grain, y: grain)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-        image.draw(in: NSRect(origin: .zero, size: image.size))
-        NSGraphicsContext.restoreGraphicsState()
-        guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return image }
-        var left = w, right = -1, top = h, bottom = -1
-        for y in 0..<h {
-            for x in 0..<w where pixels[(y * w + x) * 4 + 3] > 64 {
-                left = min(left, x); right = max(right, x); top = min(top, y); bottom = max(bottom, y)
-            }
-        }
-        let ink = CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
-        guard right >= left, let cut = context.makeImage()?.cropping(to: ink) else { return image }
-        return NSImage(cgImage: cut, size: NSSize(width: ink.width / grain, height: ink.height / grain))
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); needsDisplay = true }
-    override func draw(_ dirtyRect: NSRect) {
-        guard let symbol else { return }
-        NSGraphicsContext.current?.imageInterpolation = .high
-        symbol.draw(
-            in: NSRect(x: bounds.midX - symbol.size.width / 2, y: bounds.midY - symbol.size.height / 2, width: symbol.size.width, height: symbol.size.height))
     }
 }

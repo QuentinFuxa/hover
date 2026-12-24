@@ -72,17 +72,21 @@ Hover installs only a version signed by H. Up to 0.1.6, it cannot update itself:
 ⌘⇧. is ⌘ and ⇧ with the key that types “.” on your keyboard layout; on a French keyboard, the key marked “;” and “.”.
 Hover follows a change of layout. While a task runs, the place of “.” on a US keyboard works too.
 
+Rest the pointer on the orb: it opens on the microphone, with its shortcut, and on a small text field. Click the field to
+type; it grows with what you write. Drag the orb anywhere: what hangs from it follows, and it opens upwards in the lower half of the
+screen.
+
 The orb says one thing at a time: nothing when Hover is off, “Listening”, “Working”, “Paused” while you use
 the trackpad, the mouse or the keys, or “Waiting for you” when Hover has asked something; the question stays until you
 answer. With the microphone off, the text field opens again once the question is written: type your answer and press Return. If you have typed or clicked in another app since your request,
 the field leaves the keyboard there: click it or press ⌃⌘H to answer. **Hover → Show Live Captions** shows each word heard and each step instead.
 
-Click the orb to see the request in progress or to quit Hover, right-click it for the menu of the menu bar’s arrow. Correct a running task by saying “No, the other window”
-or say “Stop” to cancel. Ask a question such as “Where are you at?” and the answer shows in the caption while the task
+Click the orb to see the request in progress and the ones before it, or to quit Hover; click elsewhere or press Esc to fold it. Right-click it for the menu of the menu bar’s arrow. Correct a running task by saying “No, the other window”
+or say “Stop” to cancel. Ask a question such as “Where are you at?” and the answer shows under the orb while the task
 carries on. Moving the pointer, scrolling, clicking or typing pauses it (below). Check the result before retrying an edit.
 
 Before it sends, deletes, buys, publishes or shares something, Hover asks and waits: say “yes” or “no”, type it, or use the buttons
-next to the target. Other words correct the task. On your bank's site or in a password manager it asks you to do the next steps, and
+under the orb; a ring marks where Hover is about to act. Other words correct the task. On your bank's site or in a password manager it asks you to do the next steps, and
 goes on once you have left. See [what Hover asks before it acts](guardrails.md).
 
 Hover remembers the conversation while it listens, and for five minutes after a reply. Say “Forget everything”, or choose
@@ -165,11 +169,11 @@ has no name, for instance, and each button can be pressed once.
 ## Answers
 
 “Open Calendar” finishes silently. “Open Calendar and tell me when the next meeting starts”
-also shows an answer near the bottom of the display. This works in the background too.
+also shows an answer next to the orb: it drops from it, and folds back into it once there was time to read. This works in the
+background too.
 
-The caption shows up to eight lines, lets clicks pass through and opens clear of the pointer.
-Titles, lists, bold and code are formatted. Rest the pointer on it to read the whole answer (scroll a very long one);
-it stays until you move away. Its cross closes it.
+A long answer shows its last lines. Titles, lists, bold and code are formatted. Rest the pointer on it to read the whole answer
+(scroll a very long one); it stays until you move away. Its cross closes it.
 Direct answers can appear as Holo writes them. Verified answers appear after the check.
 Click the orb to revisit an answer after it fades: the last request is on top, and the two answers before it are
 one click away. Hover keeps them in memory only, until it quits. Turn on **Reduce Motion** in macOS to disable
@@ -280,8 +284,8 @@ left unclear ten times (four in all with `thinking` set to `auto` or `off`), or 
 Local shortcuts and direct questions without actions keep their existing paths.
 
 The model derives task-specific decisions from the request and visible evidence. Repeated work
-uses the same tools and verifier as other tasks. Vision retains earlier screen text and a
-bounded sequence of recent changes. Observations can be truncated, stale or inaccurate. They cannot
+uses the same tools and verifier as other tasks. The text of earlier screens,
+read on this Mac, stays with the steps it was read at. Observations can be truncated, stale or inaccurate. They cannot
 establish an exhaustive count or prove that a remote change succeeded. The user must specify any
 consequential choice, including consent. The banner detector is available for diagnostics only.
 See the [verification tests](../bench/steps/README.md#checking-outcomes).
