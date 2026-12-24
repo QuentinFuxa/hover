@@ -64,7 +64,7 @@ import Foundation
     /// True for a plain yes, false for a plain no, nil for anything else ("yes, but to Paul" is a correction). "Send it" is a yes to a
     /// question about sending only. A purchase needs a yes as plain as an order's (OrderGate).
     static func reads(_ words: String, to effect: ActionGate.Effect? = nil, question: String = "") -> Bool? {
-        let words = words.replacingOccurrences(of: name, with: "", options: [.regularExpression, .caseInsensitive])
+        let words = withoutName(words)
         let said = ActionGate.fold(words).trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         let line = said.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: " ")
         if no.contains(line) { return false }
@@ -108,6 +108,10 @@ import Foundation
     /// "Hover, yes": said to Hover, whoever else is in the room.
     static func names(_ words: String) -> Bool { words.range(of: name, options: [.regularExpression, .caseInsensitive]) != nil }
 
+    static func withoutName(_ words: String) -> String {
+        words.replacingOccurrences(of: name, with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
     /// What words that are no plain yes or no answer to `question`, as Holo reads them. Nil: something else, not sure, or no model answers.
     static func understood(_ words: String, question: String, client: HoloClient, pool: ModelPool) async -> Bool? {
         let prompt =
@@ -130,11 +134,6 @@ import Foundation
         if names(words) { return (true, nil) }
         let verdict = try? await Decide.yes(heard(words, question: question, app: app), client: client, pool: pool)
         return (verdict.map { $0.yes >= max(0.5, threshold) } ?? false, verdict)
-    }
-
-    /// Said when it could not be sure of a yes.
-    static func unsure(french: Bool) -> String {
-        french ? "Pas sûr que c’était pour moi. Dites « Hover, oui »." : "Not sure that was for me. Say “Hover, yes”."
     }
 
     /// Hands-free, the microphone hears the whole room: whether this yes is the answer to that question.

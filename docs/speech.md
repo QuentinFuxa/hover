@@ -77,7 +77,21 @@ For a minute after Hover asks you something, the check also gets that question, 
 Sentences begun in the first 30 seconds after you open the microphone skip it: you have just turned to Hover.
 So does the next sentence in the 30 seconds after a request ends. A sentence taken this way does not open another 30 seconds, so
 talk in the room cannot keep Hover going. After the question about the total of an order, what you say is always checked.
-A sentence of two words or more that is left alone shows as “Not for me?”: click it and Hover does it.
+A sentence that begins with Hover’s name skips the check too: “Hover, open my mail”.
+
+When Hover does nothing about a sentence, it says why:
+
+| The check | What Hover shows | To have it done |
+| --- | --- | --- |
+| Confident that it was for someone else (under 0.2) | “Not for me, I think” in the orb, without the words | Say it again: Hover asks |
+| Not sure (0.2 to `addressedThreshold`) | “Are you talking to me?” with the words | Say “yes”, say it again, or click |
+| No answer from the model | “I couldn’t check that this was for me” with the words | Say “yes”, say it again, or click |
+
+A “yes” counts for 12 seconds, whoever says it, and the same words again for 30. Risky actions still ask first.
+While a question about an order or a sensitive action waits for its own “yes”, Hover does not ask this one.
+A single word, and any sentence after two questions in a row without an answer, only get a few words in the orb.
+The same goes for what is said during a task, which goes on meanwhile.
+
 Push-to-talk, explicit wake word mode and self-hosted models skip this extra call.
 Stop remains immediate. If the connection to the speech service was lost, Hover connects again and sends the recording of
 what you just said; it reports an error only when that fails too. Speech hints use built-in terms and vocabulary you supply.

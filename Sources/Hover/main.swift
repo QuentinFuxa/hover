@@ -55,6 +55,7 @@ import DiveKit
         agent.onPause = { [weak self] on in self?.pause(on) }
         agent.onTurnTaken = { [weak self] in
             self?.answerBubble.dismiss(); self?.showExample = false; self?.question = false
+            self?.orb.endNotice()
         }
         agent.onAnswerPreview = { [weak self] prefix in
             guard let self else { return }
@@ -77,9 +78,7 @@ import DiveKit
                 self.answerBubble.update(answer, final: true, aside: true)
                 self.conversation.answered(question, answer)
                 self.orb.update(self.conversation)
-            case .leftAlone(let words):
-                guard self.answerBubble.isFree, !self.question else { return }
-                self.answerBubble.update(Phrases.leftAlone(words), final: true) { [weak self] in self?.agent.takeAnyway(words) }
+            case .leftAlone(let left): self.leaveAlone(left)
             case .failed: self.answerBubble.update("I couldn't answer that just now.", final: true, aside: true)
             }
         }
@@ -95,8 +94,9 @@ import DiveKit
             self.settle()
         }
         orb.onNoticeOver = { [weak self] in
-            guard let self, !self.live else { return }
-            self.paint()
+            guard let self else { return }
+            if !self.live { return self.paint() }
+            if let back = self.workText { self.sayWork(back) } else if self.agent.voiceActive { self.settle() }
         }
         // While the H key is missing, the orb opens on nothing and a click on it opens the Vault. The list it opens holds the
         // question too: the bubble can go.
@@ -150,7 +150,6 @@ import DiveKit
             if let point = question.point { self.companion.mark(point) }
             self.confirm.ask(question) { [weak self] yes in self?.agent.asks.answer(yes) }
         }
-        agent.onUnsureYes = { [weak self] words in self?.orb.say(words, quiet: true, hold: 6) }
         // While a task runs, typing steers it instead of starting over.
         orb.onSubmit = { [weak self] text in
             guard let self, self.termsAccepted() else { return }
@@ -290,10 +289,10 @@ import DiveKit
             orb.say(nil)
         case .listening:
             orb.state = .listening; orb.ink = .iris
-            orb.say("Listening", detail: showExample ? "try “open my calendar”" : nil)
+            if !orb.noticing { orb.say("Listening", detail: showExample ? "try “open my calendar”" : nil) }
         case .working:
             orb.state = .thinking; orb.ink = .iris
-            orb.say("Working")
+            if !orb.noticing { orb.say("Working") }
         case .paused:
             orb.state = .waiting; orb.ink = .paper
             orb.say("Paused", detail: Self.pausedHint)
@@ -357,6 +356,16 @@ import DiveKit
     // MARK: presenting the agent's state
 
     private var seed = Int.random(in: 0...999)
+    /// Hover does nothing about words it heard, and says why. A question takes the caption, unless an answer is on it.
+    private func leaveAlone(_ left: LeftAlone) {
+        if left.asks, answerBubble.isFree, !question {
+            answerBubble.update(Phrases.leftAlone(left), final: true, aside: true) { [weak self] in self?.agent.takeAnyway(left.words) }
+            return
+        }
+        let notice = Phrases.notice(left)
+        orb.say(notice.text, detail: notice.hint, quiet: true, hold: notice.hint == nil ? 2.5 : 6)
+    }
+
     /// What the capsule said about the task before the user started speaking (to put it back).
     private var workText: String?
     private var userSpeaking = false
@@ -380,7 +389,7 @@ import DiveKit
     private func sayWork(_ text: String) {
         workText = text
         record { $0.now = paused ? "Paused" : live ? text : "Working" }
-        guard live, !userSpeaking, !paused else { return }
+        guard live, !userSpeaking, !paused, !orb.noticing else { return }
         orb.say(text, detail: agent.voiceActive ? "talk to steer" : nil)
     }
     private var thinkCount = 0
@@ -413,7 +422,7 @@ import DiveKit
             self.orb.micState = !on ? .off : self.userSpeaking ? .hearing : .listening
             guard self.live else { return self.hover(is: self.question ? .asking : on ? .listening : .off) }
             self.orb.state = on ? .listening : .waiting; self.orb.ink = on ? .iris : .steel
-            if !on { self.orb.say(nil) } else if !self.userSpeaking { self.sayListening() }
+            if !on { self.orb.say(nil) } else if !self.userSpeaking, !self.orb.noticing { self.sayListening() }
         }
         settleWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)

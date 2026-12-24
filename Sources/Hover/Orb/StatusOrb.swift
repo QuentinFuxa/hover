@@ -144,6 +144,14 @@ import DiveKit
         DispatchQueue.main.asyncAfter(deadline: .now() + hold, execute: work)
     }
 
+    /// Words that go by themselves are up: what Hover is doing waits until they are read.
+    var noticing: Bool { noticeTimer != nil }
+    func endNotice() {
+        guard noticing else { return }
+        say(nil)
+        onNoticeOver?()
+    }
+
     /// While a drop waits for a yes or a no, the orb says so whatever else goes on.
     private var shown: (state: Sphere.State, ink: Sphere.Ink, words: Said?) {
         if drops.contains(where: { $0.asks && $0.isLive }) { return (.asking, .paper, Said(text: Phrases.shown("Waiting for you"))) }

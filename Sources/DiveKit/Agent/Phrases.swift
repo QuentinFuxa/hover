@@ -29,13 +29,31 @@ import Foundation
     /// `english` in the language of the user. Anything that is not one of Hover's own sentences comes back as it is.
     public static func shown(_ english: String) -> String { french ? inFrench(english) : english }
 
-    /// Offers words judged not for Hover, in their own language: they are no request, so the language of the rest stays.
-    public static func leftAlone(_ words: String) -> String {
-        let shown = words.count > 90 ? words.prefix(90).trimmingCharacters(in: .whitespaces) + "…" : words
-        return SpokenLanguage.of(words) == "fr"
-            ? "Pas pour moi ? Cliquez ici pour que je le fasse : « \(shown) »"
-            : "Not for me? Click here and I'll do it: “\(shown)”"
+    /// Asks whether words were for Hover, in their own language: they are no request yet, so the language of the rest stays.
+    public static func leftAlone(_ left: LeftAlone) -> String {
+        let words = left.words.count > 90 ? left.words.prefix(90).trimmingCharacters(in: .whitespaces) + "…" : left.words
+        return switch (left.reason, inFrench(left)) {
+        case (.unchecked, true): "Je n’ai pas pu vérifier que c’était pour moi : « \(words) ». Dites « oui » ou cliquez ici, et je le fais."
+        case (.unchecked, false): "I couldn’t check that this was for me: “\(words)”. Say “yes” or click here, and I’ll do it."
+        case (_, true): "C’est à moi que vous parlez ? Dites « oui » ou cliquez ici, et je le fais : « \(words) »"
+        case (_, false): "Are you talking to me? Say “yes” or click here, and I’ll do it: “\(words)”"
+        }
     }
+
+    /// The same in the orb, in a few words: why nothing happens.
+    public static func notice(_ left: LeftAlone) -> (text: String, hint: String?) {
+        let french = inFrench(left)
+        let again = left.again ? french ? "redites-le" : "say it again" : nil
+        return switch left.reason {
+        case .elsewhere: (french ? "Pas pour moi, je crois" : "Not for me, I think", nil)
+        case .order: (french ? "Pas sûr que c’était pour moi" : "Not sure that was for me", french ? "dites « Hover, oui »" : "say “Hover, yes”")
+        case .unsure where left.asks: (french ? "C’est pour moi ?" : "Talking to me?", french ? "dites « oui »" : "say “yes”")
+        case .unsure: (french ? "Pas sûr que c’était pour moi" : "Not sure that was for me", again)
+        case .unchecked: (french ? "Pas pu vérifier que c’était pour moi" : "Couldn’t check that was for me", again)
+        }
+    }
+
+    private static func inFrench(_ left: LeftAlone) -> Bool { SpokenLanguage.of(left.words).map { $0 == "fr" } ?? french }
 
     nonisolated static func inFrench(_ english: String) -> String {
         if let exact = sentences[english] { return exact }

@@ -176,6 +176,9 @@ let backgroundTasks: [BackgroundTask] = [
                 format: "threshold %.1f: requests dropped %d/%d · chatter acted on %d/%d", t, dropped, rows.filter { $0.0.to }.count, kept,
                 rows.filter { !$0.0.to }.count))
     }
+    // Between the floor and the threshold, Hover asks "Are you talking to me?".
+    func asked(_ to: Bool) -> Int { rows.filter { $0.0.to == to && $0.1 >= Doubt.floor && $0.1 < Preferences.addressedThreshold }.count }
+    print("asked about: \(asked(true)) requests, \(asked(false)) chatter")
 }
 
 // --interjection CASES.json: words said during a task, sorted by Holo (`Interjection`): the probability of each kind, the
