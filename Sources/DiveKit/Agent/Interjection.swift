@@ -7,7 +7,21 @@ import Foundation
 /// replaces it, and talk that is not for Hover is left alone. Only a confident verdict takes words away from the
 /// task: in doubt they are a correction, which is what every sentence was before.
 public enum Interjection {
-    public enum Kind: String, Sendable, CaseIterable { case none, correction, question, replacement }
+    public enum Kind: String, Sendable, CaseIterable {
+        case none, correction, question, replacement
+        /// Left alone like `none`, but they may have been for Hover, or no model said.
+        case unsure, unchecked
+
+        /// Why the words are left alone, if they are.
+        var left: LeftAlone.Reason? {
+            switch self {
+            case .none: .elsewhere
+            case .unsure: .unsure
+            case .unchecked: .unchecked
+            case .correction, .question, .replacement: nil
+            }
+        }
+    }
 
     public static let letters: [(letter: String, kind: Kind)] = [("A", .none), ("B", .correction), ("C", .question), ("D", .replacement)]
 
@@ -51,9 +65,10 @@ public enum Interjection {
 
     /// `addressed`: how likely the words must be meant for Hover to count at all. `aside`: how much of the rest
     /// a question (or another task) needs before the words leave the task; below it they are a correction.
-    public static func decide(_ p: [Kind: Double], addressed: Double, aside: Double) -> Kind {
+    /// `doubt`: how likely the words must be meant for Hover to ask, when they do not count.
+    public static func decide(_ p: [Kind: Double], addressed: Double, aside: Double, doubt: Double? = nil) -> Kind {
         let rest = 1 - (p[.none] ?? 0)
-        guard rest > 0, rest >= addressed else { return .none }
+        guard rest > 0, rest >= addressed else { return doubt.map { rest >= $0 } == true ? .unsure : .none }
         if (p[.question] ?? 0) / rest >= aside { return .question }
         if (p[.replacement] ?? 0) / rest >= aside { return .replacement }
         return .correction

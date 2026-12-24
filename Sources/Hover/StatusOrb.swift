@@ -175,6 +175,14 @@ import QuartzCore
         }
     }
 
+    /// Words that go by themselves are up: what Hover is doing waits until they are read.
+    var noticing: Bool { textTimer != nil }
+    func endNotice() {
+        guard noticing else { return }
+        say(nil)
+        onNoticeOver?()
+    }
+
     /// Show why a task stopped or failed, unless the open activity list already shows it.
     func result(_ kind: Kind, title: String, body: String, long: Bool) {
         if detailsShown { return }

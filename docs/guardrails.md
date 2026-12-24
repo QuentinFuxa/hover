@@ -80,7 +80,7 @@ A request made while such a page is already in front (“open my mail”) runs i
 - Words that are no plain yes or no (“that’s fine by me”) are read by Holo: a clear yes, a no, or something else. Without an answer from
   Holo they are something else, so nothing is done. How often it is wrong has not been measured.
 - The question about the total of an order is asked in a reply. Hands-free, Holo checks that a “yes” to it is for Hover. When it is not sure,
-  or no model answers, nothing is done and Hover says so: say “Hover, yes”, which needs no check.
+  or no model answers, nothing is done and Hover says so: say “Hover, yes”, which needs no check. Saying “yes” again is checked again.
 - A control with a plain name that does something final goes without a question.
 - A spoken or typed “yes” counts in English, French, Spanish, Italian, Portuguese, German, Dutch, Swedish, Norwegian, Danish, Polish, Japanese, Korean,
   Arabic and Hindi, to a question in the same language or in English. A question in French needs a yes in French, and “tak” alone (yes in Polish,

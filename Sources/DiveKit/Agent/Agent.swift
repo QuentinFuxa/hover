@@ -563,8 +563,13 @@ import ImageIO
         openedAt.map { saidAt - $0 < 30 } ?? false
     }
     private var followUp = FollowUp()
-    /// The user clicked words that Hover had left alone.
+    private var doubt = Doubt()
+    /// The user said that words left alone were for Hover.
     private var vouched = false
+    /// Words that need no check: the user vouched for them, has just opened the microphone, or began with Hover's name.
+    private func certain(_ text: String, saidAt: TimeInterval) -> Bool {
+        vouched || Self.justOpened(voiceOpenedAt, saidAt: saidAt) || Self.addressed(text) != nil
+    }
     /// The sensitivity or the learned voice level changed in the preferences.
     public func retuneVoice() { ears?.retune() }
     /// Microphone level 0…1 while a voice session runs.
@@ -607,7 +612,7 @@ import ImageIO
         }
         // Holo says what the words are while the next action waits; without a judge, word rules.
         if let verdict = interjection(text, handsFree: false) {
-            sort(text, by: verdict, gen: generation, spoken: false, saidAt: saidAt)
+            sort(text, by: verdict, gen: generation, spoken: false, handsFree: false, saidAt: saidAt)
         } else {
             apply(Interjection.rules(text), to: text)
         }
@@ -621,11 +626,14 @@ import ImageIO
         let prompt = Interjection.prompt(text, task: task, app: executor.background?.name ?? front?.localizedName, handsFree: handsFree)
         let aside = settings.asideThreshold
         let addressed = Interjection.addressed(handsFree: handsFree, threshold: settings.addressedThreshold, aside: aside)
+        let vouched = vouched
         pool.noteCall(Decide.model)
         return Task { @MainActor [weak self] in
             do {
                 let choice = try await Decide.choose(prompt, among: Interjection.letters.map(\.letter), client: client)
-                let kind = Interjection.checked(Interjection.decide(Interjection.kinds(choice.p), addressed: addressed, aside: aside), text)
+                let decided = Interjection.decide(
+                    Interjection.kinds(choice.p), addressed: vouched ? 0 : addressed, aside: aside, doubt: handsFree ? Doubt.floor : nil)
+                let kind = Interjection.checked(vouched && decided == .none ? .correction : decided, text)
                 self?.log?.event(
                     "interjection", metrics: .init(ms: choice.ms),
                     debug: ["kind": kind.rawValue, "text": text, "p": choice.p.mapValues { ($0 * 1000).rounded() / 1000 }])
@@ -633,7 +641,7 @@ import ImageIO
             } catch {
                 self?.log?.event("interjectionFailed", ["error": "\(error)"])
                 // Heard in a room, a failed check authorizes nothing. Words that are certainly for Hover keep the rules.
-                return handsFree ? .none : Interjection.rules(text)
+                return handsFree ? .unchecked : Interjection.rules(text)
             }
         }
     }
@@ -644,14 +652,18 @@ import ImageIO
 
     /// Hands the words to where they belong once Holo has said what they are. `spoken`: the actions already wait for
     /// the user's voice, and keep waiting until the verdict. Typed words hold nothing that is under way.
-    private func sort(_ text: String, by verdict: Task<Interjection.Kind, Never>, gen: Int, spoken: Bool, saidAt: TimeInterval) {
+    private func sort(
+        _ text: String, by verdict: Task<Interjection.Kind, Never>, gen: Int, spoken: Bool, handsFree: Bool, saidAt: TimeInterval
+    ) {
         let epoch = taskEpoch, revision = speechRevision
         if spoken { executor.holdForVoice(true) }
         sorting.add(verdict) { [weak self] kind in
             guard let self, self.isCurrent(gen) else { return }
             // Someone who speaks again holds the actions for these new words.
             if spoken, self.speechRevision == revision { self.executor.holdForVoice(false) }
-            if self.busy, self.taskEpoch == epoch {
+            if handsFree, let reason = kind.left {
+                if self.speechRevision == revision { self.leaveAlone(text, reason) }
+            } else if self.busy, self.taskEpoch == epoch {
                 self.apply(kind, to: text)
             } else if kind != .none {
                 self.steer(text, saidAt: saidAt)  // that task is over: the words are for what runs now, or a request of their own
@@ -661,7 +673,7 @@ import ImageIO
 
     private func apply(_ kind: Interjection.Kind, to text: String) {
         switch kind {
-        case .none:
+        case .none, .unsure, .unchecked:
             log?.event("ignored", ["text": text])
         case .replacement:
             // A new order replaces the running task, and keeps the old one as context ("him", "that file").
@@ -685,7 +697,7 @@ import ImageIO
 
     // MARK: asides: questions answered beside the task
 
-    public enum Aside: Sendable { case partial(String), answer(question: String, String), leftAlone(String), failed }
+    public enum Aside: Sendable { case partial(String), answer(question: String, String), leftAlone(LeftAlone), failed }
     /// The answer to a question asked during a task, as it is written. The task's own phases go on.
     public var onAside: ((Aside) -> Void)?
     private var asideTask: Task<Void, Never>?
@@ -1070,6 +1082,7 @@ import ImageIO
         voiceActive = true
         voiceOpenedAt = pushToTalk ? nil : ProcessInfo.processInfo.systemUptime
         followUp = FollowUp()
+        doubt = Doubt()
         emit(gen, .listening)
     }
 
@@ -1128,14 +1141,21 @@ import ImageIO
             }
             text = addressed
         }
+        if !vouched, asks.question == nil, wait.order(at: from) == nil, let answer = doubt.answer(text, at: from) {
+            switch answer {
+            case .take(let words): takeAnyway(words)
+            case .leave: abortSpeculation()
+            }
+            return
+        }
         if LocalIntent.forgets(text) {
             abortSpeculation()
             // Said to someone else in the room, it must not erase anything.
             if let verdict = addressed(text, saidAt: from, gen: gen) {
                 Task { @MainActor [weak self] in
-                    let ok = await verdict.value
+                    let heard = await verdict.value
                     guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
-                    guard ok else { self.leaveAlone(text); return }
+                    if let reason = heard { self.leaveAlone(text, reason); return }
                     self.forgetConversation(asked: text)
                 }
             } else {
@@ -1164,9 +1184,9 @@ import ImageIO
             turnEnd = now
             if let verdict = addressed(text, saidAt: from, gen: gen) {
                 Task { @MainActor [weak self] in
-                    let ok = await verdict.value
+                    let heard = await verdict.value
                     guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
-                    guard ok else { self.leaveAlone(text); return }
+                    if let reason = heard { self.leaveAlone(text, reason); return }
                     self.instant(command, text: text, gen: gen)
                 }
             } else {
@@ -1185,19 +1205,20 @@ import ImageIO
         }
         if busy {
             // Words said while a task runs: Holo says whether they are for Hover, and what they are.
-            let handsFree = !pushToTalk && !settings.wakeWord && settings.addressedCheck && !Self.justOpened(voiceOpenedAt, saidAt: from)
+            let handsFree = !pushToTalk && !settings.wakeWord && settings.addressedCheck && !certain(text, saidAt: from)
             if !backgroundOrder, let verdict = interjection(text, handsFree: handsFree) {
-                sort(text, by: verdict, gen: gen, spoken: true, saidAt: from)
+                sort(text, by: verdict, gen: gen, spoken: true, handsFree: handsFree, saidAt: from)
                 return
             }
             if let verdict = addressed(text, saidAt: from, gen: gen) {
                 let active = current
                 executor.holdForVoice(true)
                 Task { @MainActor [weak self] in
-                    let accepted = await verdict.value
+                    let heard = await verdict.value
                     guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
                     self.executor.holdForVoice(false)
-                    guard accepted, self.busy, self.current == active else { return }
+                    if let reason = heard { self.leaveAlone(text, reason); return }
+                    guard self.busy, self.current == active else { return }
                     if backgroundOrder {
                         self.beginTurn(text, spoken: spoken, gen: gen, after: nil)
                     } else {
@@ -1214,7 +1235,7 @@ import ImageIO
         beginTurn(text, spoken: spoken, gen: gen, after: addressed(text, saidAt: from, gen: gen), saidAt: from)
     }
 
-    private func beginTurn(_ text: String, spoken: String, gen: Int, after verdict: Task<Bool, Never>?, saidAt: TimeInterval? = nil) {
+    private func beginTurn(_ text: String, spoken: String, gen: Int, after verdict: Task<LeftAlone.Reason?, Never>?, saidAt: TimeInterval? = nil) {
         if busy { cancelRequest("New task") }
         turnEnd = ProcessInfo.processInfo.systemUptime
         // The call starts now; its first action waits for the verdict (it comes first: ~0.14 s against ~0.6 s)
@@ -1233,13 +1254,17 @@ import ImageIO
     }
 
     /// Only the current turn can open its gate. An older verdict cannot release a newer request.
-    private func release(_ held: Gate, for text: String, spoken: String, gen: Int, after verdict: Task<Bool, Never>?) {
+    private func release(_ held: Gate, for text: String, spoken: String, gen: Int, after verdict: Task<LeftAlone.Reason?, Never>?) {
         let decision = held.beginDecision(spoken: spoken)
         let settled = ProcessInfo.processInfo.systemUptime + (pushToTalk ? 0 : settings.turnSettle)
         Task { @MainActor [weak self] in
-            let ok = await verdict?.value ?? true
+            let left = await verdict?.value
             guard let self, self.isCurrent(gen), self.gate === held, held.accepts(decision) else { return }
-            guard ok else { self.abortSpeculation(); self.leaveAlone(text); return }
+            if let reason = left {
+                self.abortSpeculation()
+                self.leaveAlone(text, reason)
+                return
+            }
             self.takenWords = text
             self.emit(gen, .thinking)
             let wait = settled - ProcessInfo.processInfo.systemUptime
@@ -1253,24 +1278,29 @@ import ImageIO
         }
     }
 
-    /// Words judged not for Hover. They are shown, so that a mistake costs a click instead of saying it all again.
-    private func leaveAlone(_ text: String) {
-        guard voiceActive, !busy, words(text) >= 2 else { return }
-        onAside?(.leftAlone(text))
+    /// Says why nothing happens. In doubt, Hover asks: a mistake costs a "yes" instead of saying it all again.
+    private func leaveAlone(_ text: String, _ reason: LeftAlone.Reason) {
+        guard voiceActive else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let left = doubt.leave(text, reason, at: now, pending: asks.question != nil || wait.order(at: now) != nil)
+        log?.event("leftAlone", ["text": text, "reason": left.reason.rawValue, "asks": left.asks])
+        onAside?(.leftAlone(left))
     }
 
     /// The user says that words left alone were for Hover after all.
     public func takeAnyway(_ text: String) {
-        guard voiceActive, !busy else { return }
+        guard voiceActive, asks.question == nil else { return }
         log?.event("takenAnyway", ["text": text])
+        doubt.settled()
         vouched = true
         defer { vouched = false }
         turn(text, gen: generation)
     }
 
-    /// The hosted hands-free check overlaps inference. A failed check never authorizes an action.
-    private func addressed(_ text: String, saidAt: TimeInterval, gen: Int) -> Task<Bool, Never>? {
-        let sure = vouched || Self.justOpened(voiceOpenedAt, saidAt: saidAt)
+    /// The hosted hands-free check overlaps inference: why these words are not for Hover, or nil when they are. A failed check never
+    /// authorizes an action.
+    private func addressed(_ text: String, saidAt: TimeInterval, gen: Int) -> Task<LeftAlone.Reason?, Never>? {
+        let sure = certain(text, saidAt: saidAt)
         if sure || followUp.covers(saidAt, wait) {
             followUp.took(sure: sure)
             return nil
@@ -1279,16 +1309,8 @@ import ImageIO
         let front = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? lastOtherApp : $0 }
         if !busy || gate != nil, let order = wait.order(at: saidAt), OrderGate.approves(text), OrderGate.sameLanguage(text, as: order) {
             return Task { @MainActor [weak self] in
-                guard let self else { return false }
-                let meant = await self.isMeant(text, question: order, client: client)
-                if !meant {
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 300_000_000)  // after the turn is dropped and the orb is back to listening
-                        guard self.isCurrent(gen), !self.busy else { return }
-                        self.onUnsureYes?(UserAsk.unsure(french: HumanCheck.ask(order).french))
-                    }
-                }
-                return meant
+                guard let self else { return .order }
+                return await self.isMeant(text, question: order, client: client) ? nil : .order
             }
         }
         // Once an answer is accepted, its task runs and the question is closed.
@@ -1301,13 +1323,14 @@ import ImageIO
             do {
                 let v = try await Decide.yes(question, client: client)
                 self?.log?.event("addressed", metrics: .init(ms: v.ms, p: (v.yes * 1000).rounded() / 1000), debug: ["text": text])
-                guard v.yes >= threshold else { return false }
+                guard v.yes >= threshold else { return Doubt.reason(v.yes) }
+                self?.doubt.settled()
                 self?.followUp.took(sure: true)
                 self?.followUp.ended(at: ProcessInfo.processInfo.systemUptime)  // a shortcut is over at once
-                return true
+                return nil
             } catch {
                 self?.log?.event("addressedFailed", ["error": "\(error)"])
-                return false
+                return .unchecked
             }
         }
     }
@@ -2345,9 +2368,6 @@ import ImageIO
         }
         return true
     }
-
-    /// A yes was heard after the question about the total of an order, and nothing says that it was for Hover: what to tell the user.
-    public var onUnsureYes: ((String) -> Void)?
 
     private func isMeant(_ text: String, question: String, client: HoloClient) async -> Bool {
         let (yes, verdict) = await UserAsk.isMeant(

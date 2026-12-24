@@ -94,9 +94,7 @@ import Foundation
     followUp.ended(at: 200)
     check(!followUp.covers(205, order) && followUp.covers(205, OrderWait()), "what is said after the total of an order is always checked")
 
-    check(
-        Phrases.leftAlone("ouvre mon agenda").hasPrefix("Pas pour moi ?") && Phrases.leftAlone("open my calendar").contains("“open my calendar”"),
-        "words left alone are offered in their own language")
+    doubtChecks()
 }
 
 // The judge: Holo names the effect, code decides to ask.
@@ -121,4 +119,81 @@ import Foundation
     }()
     check(RiskJudge.crop(judgeImage, x: 990, y: 10) != nil, "a crop near a corner stays inside the screenshot")
     check(RiskJudge.crop(judgeImage, x: nil, y: nil) != nil, "keys that go somewhere unknown: the whole screen")
+}
+
+// Words that may not have been for Hover: it says why it does nothing, and asks when it is not sure.
+@MainActor private func doubtChecks() {
+    check(
+        Doubt.reason(0.02) == .elsewhere && Doubt.reason(0.1) == .unsure && Doubt.reason(0.39) == .unsure, "a clear no is not worth a question")
+
+    func asked(_ reason: LeftAlone.Reason = .unsure, _ words: String = "open the second one") -> Doubt {
+        var doubt = Doubt()
+        check(doubt.leave(words, reason, at: 100).asks, "Hover asks about “\(words)”")
+        return doubt
+    }
+    for yes in ["Yes.", "Yes, I am!", "do it", "Hover, yes", "Hover!", "Oui, c'est pour toi.", "vas-y", "sí", "ja"] {
+        var doubt = asked()
+        check(doubt.answer(yes, at: 104) == .take("open the second one"), "“\(yes)” takes the words left alone")
+        check(doubt.answer(yes, at: 105) == nil, "once")
+    }
+    for no in ["No.", "not you", "non, pas toi", "nope"] {
+        var doubt = asked(.unchecked)
+        check(doubt.answer(no, at: 104) == .leave, "“\(no)” leaves them")
+    }
+    for other in ["okay", "pay", "send it", "yes?", "yes but tomorrow", "open my mail"] {
+        var doubt = asked()
+        check(doubt.answer(other, at: 104) == nil, "“\(other)” is no answer")
+        check(doubt.answer("yes", at: 106) == nil, "and the question is closed")
+    }
+    var late = asked()
+    check(late.answer("yes", at: 113) == nil, "a late yes is talk in the room")
+    var early = asked()
+    check(early.answer("yes", at: 99) == nil, "so is one begun before the question")
+
+    // People say it again when nothing happens.
+    var again = asked()
+    check(again.answer("Open the second one, please", at: 120) == .take("open the second one"), "the same words again are for Hover")
+    var elsewhere = Doubt()
+    check(!elsewhere.leave("see you tomorrow", .elsewhere, at: 100).asks && elsewhere.answer("yes", at: 102) == nil, "a clear no asks nothing")
+    check(
+        elsewhere.answer("see you tomorrow", at: 105) == nil && elsewhere.leave("see you tomorrow", .elsewhere, at: 106).asks,
+        "said twice, it gets a question, and nothing is done without an answer")
+    var word = Doubt()
+    check(
+        !word.leave("encore", .unsure, at: 100).asks && word.answer("encore", at: 103) == .take("encore"),
+        "a word alone is not asked about; said again, it counts")
+    var order = Doubt()
+    check(!order.leave("yes", .order, at: 100).asks && order.answer("yes", at: 103) == nil, "a yes that could place an order never counts by repetition")
+
+    // "Say yes" next to "Place the order?" would place the order.
+    for reason in [LeftAlone.Reason.unsure, .unchecked, .elsewhere] {
+        var pending = asked()
+        let left = pending.leave("open the second one", reason, at: 101, pending: true)
+        check(
+            !left.asks && Phrases.notice(left).hint == nil && pending.answer("yes", at: 103) == nil && pending.answer("open the second one", at: 104) == nil,
+            "no question while a yes is awaited for something else (\(reason.rawValue))")
+    }
+
+    // A room that talks is not asked for ever.
+    var room = asked()
+    _ = room.answer("he said Friday", at: 110)
+    check(room.leave("he said Friday", .unsure, at: 111).asks, "one question without an answer")
+    _ = room.answer("is he in today", at: 130)
+    check(!room.leave("is he in today", .unsure, at: 131).asks, "after two, Hover stops asking")
+    room.settled()
+    check(room.leave("open the second one", .unsure, at: 160).asks, "an order that was for Hover starts over")
+
+    let french = LeftAlone(words: "ouvre mon agenda", reason: .unsure, asks: true, again: true),
+        failed = LeftAlone(words: "open my calendar", reason: .unchecked, asks: true, again: true)
+    check(
+        Phrases.leftAlone(french).hasPrefix("C’est à moi que vous parlez ?") && Phrases.leftAlone(failed).hasPrefix("I couldn’t check")
+            && Phrases.leftAlone(failed).contains("“open my calendar”"),
+        "asked in the language of the words, and a failed check is not a doubt")
+
+    let quiet: [Interjection.Kind: Double] = [.none: 0.95, .correction: 0.05], maybe: [Interjection.Kind: Double] = [.none: 0.7, .correction: 0.3]
+    check(
+        Interjection.decide(quiet, addressed: 0.4, aside: 0.7, doubt: Doubt.floor) == .none
+            && Interjection.decide(maybe, addressed: 0.4, aside: 0.7, doubt: Doubt.floor) == .unsure
+            && Interjection.decide(maybe, addressed: 0.4, aside: 0.7) == .none,
+        "the same during a task; typed words are never doubted")
 }
