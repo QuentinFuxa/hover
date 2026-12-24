@@ -14,7 +14,6 @@ Select **Speech** in the Hover or Dock menu to change the transcription engine.
 | Whisper large-v3 | Your GPU endpoint | [Set the server address](#gpu-whisper). |
 
 Without a cloud connection or a custom endpoint, Parakeet transcribes on the Mac once it is downloaded.
-Hover no longer uses Apple’s speech recognition.
 The selected Holo model still receives the request text and relevant screen information.
 The Vault's **Check** reports the region for Gradium. By default Gradium takes the nearest one, in Europe or in the
 United States; [keeping audio in Europe](https://docs.gradium.ai/guides/data-residency.md) is an option of its paid plans.
