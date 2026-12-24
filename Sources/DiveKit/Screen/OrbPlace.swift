@@ -36,13 +36,6 @@ public struct OrbPlace: Equatable {
             width: size.width, height: size.height)
     }
 
-    /// Cards open towards the larger half of the screen: above the orb when it is in the lower one.
+    /// The orb opens towards the larger half of the screen: upwards when it is in the lower one.
     public var opensUpwards: Bool { y > 0.5 }
-
-    /// A card of this size, hung from the orb.
-    public func card(size: NSSize, gap: CGFloat, from orb: NSRect, in screen: NSRect) -> NSRect {
-        NSRect(
-            x: frame(size: size, in: screen).minX, y: opensUpwards ? orb.maxY + gap : orb.minY - gap - size.height,
-            width: size.width, height: size.height)
-    }
 }

@@ -190,7 +190,8 @@ See [speech options](docs/speech.md) for the local voice model, GPU Whisper and 
 | `Sources/DiveKit/Audio` | Ears (on-device recognition and endpointing), microphone |
 | `Sources/DiveKit/Agent` | Agent (sessions, speculation, work loop), executor, task log |
 | `Sources/DiveKit/Commands`, `Input`, `Screen` | Command parsing, keyboard and pointer input with CGEvent, screen capture with ScreenCaptureKit |
-| `Sources/Hover` | The app: orb, composer, companion, captions, drawings, menus, `hover://` URLs |
+| `Sources/Hover` | The app: companion, drawings, menus, `hover://` URLs |
+| `Sources/Hover/Orb` | The orb and what drops from it: sphere, text field, past requests, answers, questions |
 | `Sources/Hover/Setup` | Setup and Settings window: permissions, Vault, shortcuts |
 | `Sources/HoverBench` | `hover-bench` |
 | `scripts` | Build, try a change (`dev.sh`), test, DMG (`dmg.sh` and `dmg/`) |

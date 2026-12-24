@@ -58,7 +58,7 @@ import Foundation
         "Stopped": "Arrêté", "Paused": "En pause", "Hit a snag": "Ça a coincé", "Couldn't finish": "Je n’ai pas pu finir",
         "Thinking…": "Je réfléchis…", "Thinking harder…": "Je réfléchis encore…", "Warming up…": "Je me prépare…", "Getting ready…": "Je me prépare…",
         "You pressed Esc twice.": "Vous avez appuyé deux fois sur Échap.", "You pressed ⌘⇧.": "Vous avez appuyé sur ⌘⇧.",
-        "Stopped from the Dock.": "Arrêté depuis le Dock.", "Stopped from the bar.": "Arrêté depuis la barre.",
+        "Stopped from the Dock.": "Arrêté depuis le Dock.",
         "Stopped from the menu.": "Arrêté depuis le menu.", "You said stop.": "Vous avez dit stop.",
         "You took the mouse or the keyboard.": "Vous avez repris la souris ou le clavier.",
         "I could not see the screen (Screen Recording may be off for Hover).":

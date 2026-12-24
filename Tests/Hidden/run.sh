@@ -13,5 +13,5 @@ FLAGS=(-sdk "$(xcrun --show-sdk-path)" -swift-version 5 -target arm64-apple-maco
 swiftc "${FLAGS[@]}" -module-name DiveKit -parse-as-library -emit-module -emit-module-path .build/hidden/DiveKit.swiftmodule \
   -emit-library -static -o .build/hidden/libDiveKit.a $(find Sources/DiveKit -name '*.swift')
 swiftc "${FLAGS[@]}" -module-name HiddenTest -I .build/hidden -L .build/hidden -lDiveKit -o .build/hidden/test Tests/Hidden/*.swift \
-  Sources/Hover/InkOverlay.swift Sources/Hover/Style.swift  # the question beside the target
+  Sources/Hover/Orb/*.swift Sources/Hover/Style.swift  # the question under the orb
 .build/hidden/test "$1" "$OUT"
