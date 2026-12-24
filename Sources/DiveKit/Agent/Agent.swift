@@ -583,7 +583,7 @@ import ImageIO
     /// Sends the user's follow-up into the running request ("steering").
     public func steer(_ text: String) { steer(text, saidAt: ProcessInfo.processInfo.systemUptime) }
 
-    private func steer(_ text: String, saidAt: TimeInterval) {
+    private func steer(_ text: String, saidAt: TimeInterval, noAnswer: Bool = false) {
         if backgroundActive {
             stop("Stopped")
             return
@@ -591,7 +591,7 @@ import ImageIO
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if LocalIntent.forgets(text) { forgetConversation(asked: text); return }
-        guard !answersQuestion(text, handsFree: false) else { return }
+        if !noAnswer, answersQuestion(text, otherwise: { [weak self] in self?.steer(text, saidAt: saidAt, noAnswer: true) }) { return }
         if gate != nil { abortSpeculation() }
         guard running, busy else {
             if voiceActive { request(text, gate: nil, saidAt: saidAt) } else { start(text, saidAt: saidAt) }
@@ -1099,7 +1099,7 @@ import ImageIO
     }
 
     /// End of the user's turn.
-    private func turn(_ spoken: String, gen: Int) {
+    private func turn(_ spoken: String, gen: Int, noAnswer: Bool = false) {
         var text = spoken
         let now = ProcessInfo.processInfo.systemUptime
         let from = speechFrom ?? now
@@ -1136,7 +1136,16 @@ import ImageIO
             }
             return
         }
-        if answersQuestion(text, handsFree: !pushToTalk && !settings.wakeWord && settings.addressedCheck) { return }
+        if !noAnswer,
+            answersQuestion(
+                text,
+                otherwise: { [weak self] in
+                    self?.speechFrom = from
+                    self?.turn(spoken, gen: gen, noAnswer: true)
+                })
+        {
+            return
+        }
         // A late "in the background" invalidates even a matching foreground prediction.
         let backgroundOrder = BackgroundRequest(text) != nil
         if backgroundOrder { abortSpeculation() }
@@ -1240,6 +1249,20 @@ import ImageIO
         guard !Self.justOpened(voiceOpenedAt, saidAt: saidAt) else { return nil }
         guard settings.addressedCheck, !pushToTalk, !settings.wakeWord, !HoloClient.isSelfHosted, let client else { return nil }
         let front = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? lastOtherApp : $0 }
+        if !busy || gate != nil, let order = wait.order(at: saidAt), OrderGate.approves(text), OrderGate.sameLanguage(text, as: order) {
+            return Task { @MainActor [weak self] in
+                guard let self else { return false }
+                let meant = await self.isMeant(text, question: order, client: client)
+                if !meant {
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 300_000_000)  // after the turn is dropped and the orb is back to listening
+                        guard self.isCurrent(gen), !self.busy else { return }
+                        self.onUnsureYes?(UserAsk.unsure(french: HumanCheck.ask(order).french))
+                    }
+                }
+                return meant
+            }
+        }
         // Once an answer is accepted, its task runs and the question is closed.
         let asked = busy && gate == nil ? nil : wait.question(at: saidAt)
         let question = Decide.addressedQuestion(
@@ -2261,31 +2284,44 @@ import ImageIO
 
     // MARK: the user's yes before an effect
 
-    /// A yes or a no to the question that holds an action. Hands-free, a yes counts only once Holo says that it was meant for Hover: the
-    /// microphone hears the whole room.
-    private func answersQuestion(_ text: String, handsFree: Bool) -> Bool {
+    /// Words said or typed while the question that holds an action is shown. Plain words answer at once; Holo reads the others. Who speaks is
+    /// not checked. `otherwise`: they were no answer.
+    private func answersQuestion(_ text: String, otherwise: @escaping @MainActor () -> Void) -> Bool {
         guard let question = asks.question else { return false }
-        guard let yes = UserAsk.reads(text, to: question.effect, question: question.text) else {
-            if !busy { asks.overtaken() }  // the question of an instant command: these words are a request of their own
-            return false
-        }
-        executor.holdForVoice(false)
-        guard yes, handsFree, !HoloClient.isSelfHosted, let client else {
+        if let yes = UserAsk.reads(text, to: question.effect, question: question.text) {
             log?.event("guardrailWords", ["text": text])
+            executor.holdForVoice(false)
             asks.answer(yes)
             return true
         }
-        // A yes to a risky action needs more certainty than small talk, whatever that threshold is.
-        let threshold = max(0.5, settings.addressedThreshold)
-        let prompt = UserAsk.heard(text, question: question.text, app: lastOtherApp?.localizedName)
-        pool.noteCall(Decide.model)
-        Task { @MainActor [weak self] in
-            let verdict = try? await Decide.yes(prompt, client: client)
-            guard let self else { return }
-            self.log?.event("guardrailHeard", metrics: .init(ms: verdict?.ms, p: verdict?.yes), debug: ["text": text])
-            if let verdict, verdict.yes >= threshold, self.asks.question == question { self.asks.answer(true) }
+        guard !HoloClient.isSelfHosted, let client else {
+            if !busy { asks.overtaken() }  // the question of an instant command: these words are a request of their own
+            return false
+        }
+        let gen = generation
+        Task { @MainActor [weak self, pool] in
+            let yes = await UserAsk.understood(text, question: question.text, client: client, pool: pool)
+            guard let self, self.isCurrent(gen) else { return }
+            self.log?.event("guardrailRead", ["text": text, "answer": yes.map { $0 ? "yes" : "no" } ?? "other"])
+            guard let yes, self.asks.question == question else {
+                if !self.busy { self.asks.overtaken() }
+                otherwise()
+                return
+            }
+            self.executor.holdForVoice(false)
+            self.asks.answer(yes)
         }
         return true
+    }
+
+    /// A yes was heard after the question about the total of an order, and nothing says that it was for Hover: what to tell the user.
+    public var onUnsureYes: ((String) -> Void)?
+
+    private func isMeant(_ text: String, question: String, client: HoloClient) async -> Bool {
+        let (yes, verdict) = await UserAsk.isMeant(
+            text, question: question, app: lastOtherApp?.localizedName, threshold: settings.addressedThreshold, client: client, pool: pool)
+        log?.event("guardrailHeard", metrics: .init(ms: verdict?.ms, p: verdict?.yes, matched: yes), debug: ["text": text])
+        return yes
     }
 
     /// The checked call, held until the user agrees when it has an effect. Nil: it goes.
