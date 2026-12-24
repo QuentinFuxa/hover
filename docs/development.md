@@ -247,6 +247,11 @@ screen content and server load.
 - **Several moves per call.** `press_keys` lets Holo send its next 3–4 moves at once in a keyboard game.
 - **Light context.** Earlier screenshots stay in context at 480 px: three full frames took 927 ms to a decision,
   the current frame plus two small ones 590 ms, as fast as one frame.
+- **One memory for long tasks.** The history is the only one, and it gets lighter with age (`WorkingMemory.swift`). The text of
+  each earlier screenshot, read on this Mac, is written beside it: whole for a new page, only what came and went for a
+  screen seen before. It stays when the screenshot goes. Past 40 steps (or 40,000 characters of screen text) the older
+  half becomes one line per action and per screen. Up to 12,000 characters of screen text stay there: the first pages,
+  where the rules of a task are read, and the most recent ones.
 - **Warm connection.** A ping every 20 s while Hover is in use; a cold connection cost 0.7–2 s.
 - **Several models.** Each [Holo 4 model](models.md) has its own rate limit. When one has no room left in the minute,
   the call goes to the next.

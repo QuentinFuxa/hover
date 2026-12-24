@@ -189,7 +189,7 @@ if let imagePath = option("ocr") {
     let data = try Data(contentsOf: URL(fileURLWithPath: imagePath))
     for run in 1...2 {
         let t0 = ProcessInfo.processInfo.systemUptime
-        let lines = WorkingMemory.read(data) ?? []
+        let lines = ScreenText.read(data) ?? []
         print(String(format: "run %d: read %d lines in %.0f ms", run, lines.count, (ProcessInfo.processInfo.systemUptime - t0) * 1000))
     }
     exit(0)

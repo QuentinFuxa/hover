@@ -48,27 +48,7 @@ import Foundation
         for tool in ["answer", "wait", "scroll", "read_diagram", "point_at"] {
             check(!OutcomeVerifier.mayChangeState(tool), "observations and reports can gather evidence via \(tool)")
         }
-        let mem = WorkingMemory()
-        mem.reset()
-        let reference = ["If a signal pulses twice, move the marker to the upper side of the panel."]
-        mem.file(reference, generation: 1)
-        let header = "Observation list with changing entries across a series of unrelated screens"
         let task = "The user says: compare the signals"
-        var history: [Message] = [.system("system"), .user(task)]
-        mem.correction("only the top row")
-        for i in 1...50 {
-            let entry = "color \(i) — " + (i.isMultiple(of: 2) ? "Lavender" : "Saffron")
-            mem.file([header, entry], generation: 1)
-            history.append(Agent.observation(Data(), context: "step \(i)"))
-            history.append(.assistant("", calls: [HoloClient.ToolCall(id: "t\(i)", name: "wait", arguments: "{}")]))
-            history.append(.tool("t\(i)", "ok"))
-            WorkingMemory.boundHistory(&history, after: 1, limit: 10)
-            let sent = mem.spliced(into: history + [Agent.observation(Data(), context: "current")], after: task, limit: 10)
-            check(
-                sent.count <= 34 && sent[2].text?.contains("pulses twice") == true && sent[3].role == .user
-                    && String(describing: sent.last).contains("only the top row"), "reference and steering survive round \(i)")
-        }
-        check(!String(describing: history).contains("only the top row"), "splicing does not modify original history")
         func rounds(_ limit: Int) -> Int {
             var long: [Message] = [.system("system"), .user(task)]
             for i in 1...41 {
@@ -79,20 +59,6 @@ import Foundation
             return (long.count - 2) / 3
         }
         check(rounds(40) == 20 && rounds(10) == 5 && rounds(50) == 41, "above the limit, the older half of the rounds goes")
-        check(
-            mem.changes?.contains("color 50") == true && mem.changes?.contains("color 10") == false && mem.changes?.contains("partial") == true,
-            "generic observations are bounded and disclose truncation")
-        check(mem.block()?.contains("Lavender") == false, "dynamic data kept separate from stable references")
-        mem.reset()
-        mem.file(reference, generation: 1)
-        check(mem.block() == nil && mem.changes == nil, "reset rejects stale reads")
-        let fresh = mem.spliced(into: history + [Agent.observation(Data(), context: "current")], after: task)
-        check(!String(describing: fresh.last).contains("only the top row"), "another task inherits no steering")
-        mem.file(["Signal switches when the small circle marked Delta on the left changes to yellow."], generation: 2)
-        mem.file(["Signal switches when the small circle marked Delta on the left changes to orange."], generation: 2)
-        check(
-            mem.block()?.contains("orange") == true && mem.block()?.contains("yellow") == false,
-            "a revised observation replaces the old value in references")
     }
 }
 

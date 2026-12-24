@@ -28,6 +28,8 @@ public struct Message: Sendable, Equatable {
     public var toolCalls: [HoloClient.ToolCall] = []
     /// What the model thought before this assistant turn, sent back so that it can build on it.
     public var reasoning = ""
+    /// The text of an observation's screenshot, as read on this Mac. Not sent: `WorkingMemory.writeDown` writes what is new in it.
+    var screen: ScreenText?
     /// The call a tool message answers.
     public var toolCallID: String?
 

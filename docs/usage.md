@@ -284,8 +284,8 @@ left unclear ten times (four in all with `thinking` set to `auto` or `off`), or 
 Local shortcuts and direct questions without actions keep their existing paths.
 
 The model derives task-specific decisions from the request and visible evidence. Repeated work
-uses the same tools and verifier as other tasks. Vision retains earlier screen text and a
-bounded sequence of recent changes. Observations can be truncated, stale or inaccurate. They cannot
+uses the same tools and verifier as other tasks. The text of earlier screens,
+read on this Mac, stays with the steps it was read at. Observations can be truncated, stale or inaccurate. They cannot
 establish an exhaustive count or prove that a remote change succeeded. The user must specify any
 consequential choice, including consent. The banner detector is available for diagnostics only.
 See the [verification tests](../bench/steps/README.md#checking-outcomes).
