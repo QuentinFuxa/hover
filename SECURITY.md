@@ -62,6 +62,5 @@ A model that misreads a screen or clicks the wrong thing with no attacker involv
   adds both, with each request sent to Holo and its answer, until you turn it off. Hover erases a recording older than
   3 days when it starts. Keys are never logged.
 - **The app.** Releases are signed with H's Developer ID (H.AI, team CJN92527WY), notarized by Apple and run with the
-  hardened runtime. Hover asks macOS for Accessibility, Screen Recording and Microphone access. It does not
-  update itself: its menus say when a newer version is published, and you install it from the
-  [releases page](https://github.com/hcompai/hover/releases).
+  hardened runtime. Hover asks macOS for Accessibility, Screen Recording and Microphone access. It
+  updates itself as described above.

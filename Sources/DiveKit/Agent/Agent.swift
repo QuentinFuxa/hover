@@ -3617,7 +3617,7 @@ import ImageIO
             var point = frame.grid(executor.input.pointer).map { (Double($0.x), Double($0.y)) }
             if case .mouse(let x, let y) = press { point = (x, y) }
             guard let point else { continue }
-            let label = await Task.detached(priority: .userInitiated) { ClickGuard.text(at: point.0, point.1, in: frame.jpeg) }.value
+            let label = await ClickGuard.aside { ClickGuard.text(at: point.0, point.1, in: frame.jpeg) }
             if let held = await orderHeld(labels: [label], request: request, frame: frame) { return held }
         }
         guard presses.contains(.keys) else { return nil }

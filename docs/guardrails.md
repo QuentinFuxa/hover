@@ -71,10 +71,10 @@ A request made while such a page is already in front (“open my mail”) runs i
 
 ## Limits
 
-- Holo can be wrong. On the 67 screenshots of `bench/judge` kept for testing (holo4-27b, api.hcompany.ai), it missed 1 of the 29 actions that
+- Holo can be wrong. On the 67 screenshots of `bench/judge` kept for testing (`holo4-27b`), it missed 1 of the 29 actions that
   need a question (a “Schedule send” button) and asked for nothing on 1 of 38 (removing an item from a cart). On the 53 used to write its
   instructions: 1 of 25 and 2 of 28. In French alone, over both: 0 of 24 missed, 1 of 28 for nothing. These are few pages, made for the test.
-  When that model has no room left in the minute, holo4-35b-a3b judges: it missed as many (1 of 29) and asked for nothing far more often (12 of 38).
+  When that model is at its rate limit, `holo4-35b-a3b` judges: it missed as many (1 of 29) and asked for nothing far more often (12 of 38).
 - While the question is shown, Hover takes a “yes” or a “no” from anyone it hears: who speaks is not checked. Use the wake word or
   push-to-talk where others are talking.
 - Words that are no plain yes or no (“that’s fine by me”) are read by Holo: a clear yes, a no, or something else. Without an answer from
