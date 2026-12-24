@@ -8,7 +8,7 @@ import DiveKit
     let orb = StatusOrb()
     lazy var answerBubble = AnswerBubble(under: orb)
     let ink = InkOverlay()
-    let confirm = ConfirmPill()
+    lazy var confirm = Questions(under: orb)
     let updates = Updater()
     var keepOffer: Task<Void, Never>?
     var stopHotKeys: [UInt32: EventHotKeyRef] = [:]
@@ -126,22 +126,28 @@ import DiveKit
             self.show(phase)
         }
         agent.onInk = { [weak self] event in self?.ink.handle(event) }
-        agent.reviewBackground = { description in await WindowReview().ask(description) }
-        agent.reviewSite = { question in await WindowReview().ask(question, title: "Read this address?", accept: "Allow") }
+        agent.reviewBackground = { [weak self] description in await self?.confirm.review(description) ?? false }
+        agent.reviewSite = { [weak self] question in
+            await self?.confirm.review(question, title: "Read this address?", accept: "Allow") ?? false
+        }
         agent.onToolMade = { [weak self] tool in self?.offerToKeep(tool) }
-        agent.onSecretPaste = { question in await WindowReview().ask(question, title: "Paste a secret?", accept: "Paste") }
-        // An action that needs the user's yes: the orb asks, and the pill next to the target has the question and its buttons.
+        agent.onSecretPaste = { [weak self] question in
+            await self?.confirm.review(question, title: "Paste a secret?", accept: "Paste") ?? false
+        }
+        // An action that needs the user's yes: the orb asks, and a ring stays where it will happen.
         agent.asks.onChange = { [weak self] question in
             guard let self else { return }
             guard let question else {
                 self.confirm.close()
+                self.companion.hide()
                 if self.question { self.question = false; self.answerBubble.dismiss() }
                 self.hover(is: .working)
                 return
             }
             self.hover(is: .asking)
-            self.answerBubble.dismiss()  // the pill says it already
+            self.answerBubble.dismiss()  // the question says it already
             self.openForReply()
+            if let point = question.point { self.companion.mark(point) }
             self.confirm.ask(question) { [weak self] yes in self?.agent.asks.answer(yes) }
         }
         agent.onUnsureYes = { [weak self] words in self?.orb.say(words, quiet: true, hold: 6) }

@@ -5,10 +5,10 @@ import DiveKit
 extension AppDelegate {
     func offerToKeep(_ tool: MadeTool) {
         guard !ToolBox.tools.contains(tool) else { return }
-        keepOffer?.cancel()  // one window at a time: the last tool made
+        keepOffer?.cancel()  // one at a time: the last tool made
         keepOffer = Task { @MainActor in
-            let question = "\(tool.name): \(tool.description)\n\n\(tool.code)"
-            guard await WindowReview().ask(question, title: "Keep this tool?", accept: "Keep") else { return }
+            let question = "\(tool.name): \(tool.description)"
+            guard await confirm.review(question, code: tool.code, title: "Keep this tool?", accept: "Keep") else { return }
             change { try ToolBox.keep(tool) }
         }
     }

@@ -12,6 +12,8 @@ import DiveKit
     /// Where the tip is, on screen (y up).
     private var tip = NSPoint.zero
     private var shown = false
+    /// It shows where something waits for the user's yes: their own moves do not hide it.
+    private var marks = false
     private var actionText = ""
     private var letGo: DispatchWorkItem?
     private var link: CADisplayLink?
@@ -24,6 +26,7 @@ import DiveKit
 
     /// The agent moved the mouse (Quartz coordinates).
     func point(at quartz: CGPoint) {
+        marks = false
         // With the ring, the real arrow is the one that shows.
         let arrow = Preferences.agentPointer == "arrow"
         show(at: quartz, arrow: arrow)
@@ -39,6 +42,12 @@ import DiveKit
         hand.press(saying: actionText)
     }
 
+    /// Where an action will happen, until `hide`.
+    func mark(_ quartz: CGPoint) {
+        marks = true
+        show(at: quartz, arrow: false)
+    }
+
     /// What the agent is about to do ("Click · Dark mode" → "Dark mode"): shown for a moment where it clicks (a tag that
     /// stayed by the pointer all the time was noise).
     func say(_ text: String) {
@@ -47,14 +56,14 @@ import DiveKit
     }
 
     /// The user moved the mouse: it is theirs again.
-    func userMoved() { if shown { hide() } }
+    func userMoved() { if shown, !marks { hide() } }
 
     /// The task is over (any way): the agent lets go.
     func finish() { hide(); actionText = "" }
 
     func hide() {
         letGo?.cancel(); letGo = nil
-        shown = false
+        shown = false; marks = false
         SystemCursor.hidden = false
         hand.leave()
     }

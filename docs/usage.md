@@ -86,7 +86,7 @@ or say “Stop” to cancel. Ask a question such as “Where are you at?” and 
 carries on. Moving the pointer, scrolling, clicking or typing pauses it (below). Check the result before retrying an edit.
 
 Before it sends, deletes, buys, publishes or shares something, Hover asks and waits: say “yes” or “no”, type it, or use the buttons
-next to the target. Other words correct the task. On your bank's site or in a password manager it asks you to do the next steps, and
+under the orb; a ring marks where Hover is about to act. Other words correct the task. On your bank's site or in a password manager it asks you to do the next steps, and
 goes on once you have left. See [what Hover asks before it acts](guardrails.md).
 
 Hover remembers the conversation while it listens, and for five minutes after a reply. Say “Forget everything”, or choose

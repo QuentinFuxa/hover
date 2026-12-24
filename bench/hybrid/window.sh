@@ -15,8 +15,8 @@ pid=''
 trap cleanup EXIT
 if [[ "${1:-}" == "--panel" ]]; then
     cp bench/hybrid/panel.swift "$root/main.swift"
-    swiftc -sdk "$sdk" -swift-version 5 -target arm64-apple-macos26.0 -I "$out/mods" -L "$out" -lDiveKit \
-        -o "$root/Review" "$root/main.swift" Sources/Hover/WindowControls.swift
+    swiftc -sdk "$sdk" -swift-version 5 -target arm64-apple-macos26.0 -enable-testing -I "$out/mods" -L "$out" -lDiveKit \
+        -o "$root/Review" "$root/main.swift" Sources/Hover/Orb/*.swift Sources/Hover/Style.swift
     "$root/Review"
     exit 0
 fi

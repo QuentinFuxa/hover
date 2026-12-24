@@ -104,3 +104,82 @@ final class CardPage: DropPage {
     }
     override var folded: CGFloat? { glance }
 }
+
+/// The question before an action that needs the user's yes.
+final class QuestionPage: DropPage {
+    let cancel: ChipButton, accept: ChipButton
+    private let text: Paragraph, detail: Paragraph
+
+    init(_ question: UserAsk.Question, answered: @escaping (Bool) -> Void) {
+        text = Paragraph(question.text, H.sans(13, 500), H.paper)
+        detail = Paragraph(question.detail, H.sans(12, 450), H.steel)
+        cancel = ChipButton(question.french ? "Annuler" : "Cancel") { answered(false) }
+        accept = ChipButton(question.french ? "Oui" : "Yes", filled: true) { answered(true) }
+        super.init(frame: .zero)
+        for view in [text, detail, cancel, accept] as [NSView] { addSubview(view) }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func fit(width: CGFloat, room: CGFloat) -> NSSize {
+        let buttons = cancel.frame.width + 4 + accept.frame.width, left: CGFloat = 16, right: CGFloat = 10
+        let words = min(width - left - 14 - buttons - right, max(text.natural, detail.natural))
+        let first = text.height(words), second = detail.height(words)
+        let all = first + (second > 0 ? 2 + second : 0), height = max(ChipButton.height, all) + 20
+        text.frame = NSRect(x: left, y: ((height - all) / 2).rounded(), width: words, height: first)
+        detail.frame = NSRect(x: left, y: text.frame.maxY + 2, width: words, height: second)
+        let y = ((height - ChipButton.height) / 2).rounded()
+        cancel.setFrameOrigin(NSPoint(x: left + words + 14, y: y))
+        accept.setFrameOrigin(NSPoint(x: cancel.frame.maxX + 4, y: y))
+        return NSSize(width: accept.frame.maxX + right, height: height)
+    }
+    override func target(_ p: NSPoint) -> NSView? { [cancel, accept].first { $0.frame.contains(p) } }
+}
+
+/// Something to read before it is allowed: a change in a window, an address, a secret, a tool. The message scrolls; the
+/// buttons stay in sight.
+final class ReviewPage: DropPage {
+    let cancel: ChipButton, accept: ChipButton
+    private static let pad: CGFloat = 16
+    private let title: Paragraph
+    private let scroll = NSScrollView()
+    private let message = NSTextView(usingTextLayoutManager: false)
+
+    var text: String { message.string }
+
+    init(_ title: String, message words: String, code: String?, accept yes: String, answered: @escaping (Bool) -> Void) {
+        self.title = Paragraph(title, H.sans(13.5, 600), H.paper)
+        cancel = ChipButton("Cancel") { answered(false) }
+        accept = ChipButton(yes, filled: true) { answered(true) }
+        super.init(frame: .zero)
+        let text = NSMutableAttributedString(string: words, attributes: [.font: H.sans(13, 450), .foregroundColor: H.limestone])
+        if let code { text.append(NSAttributedString(string: "\n\n" + code, attributes: [.font: H.mono(12), .foregroundColor: H.limestone])) }
+        message.textStorage?.setAttributedString(text)
+        message.isEditable = false; message.isSelectable = false; message.drawsBackground = false
+        message.textContainerInset = .zero; message.textContainer?.lineFragmentPadding = 0
+        message.isVerticallyResizable = true
+        message.textContainer?.widthTracksTextView = true
+        scroll.drawsBackground = false; scroll.documentView = message
+        scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.verticalScrollElasticity = .none
+        scroll.appearance = NSAppearance(named: .darkAqua)
+        for view in [self.title, scroll, cancel, accept] as [NSView] { addSubview(view) }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func fit(width: CGFloat, room: CGFloat) -> NSSize {
+        let pad = Self.pad, inner = min(width, StatusOrb.cardWidth) - 2 * pad, top = pad - 4 + title.height(inner) + 8
+        if message.frame.width != inner { message.setFrameSize(NSSize(width: inner, height: message.frame.height)) }
+        if let layout = message.layoutManager, let box = message.textContainer {
+            layout.ensureLayout(for: box)
+            let whole = ceil(layout.usedRect(for: box).height), rest = top + 10 + ChipButton.height + 10
+            title.frame = NSRect(x: pad - Paragraph.margin, y: pad - 4, width: inner, height: title.height(inner))
+            scroll.frame = NSRect(x: pad, y: top, width: inner, height: min(whole, max(36, min(room, 420) - rest)))
+        }
+        let y = scroll.frame.maxY + 10
+        accept.setFrameOrigin(NSPoint(x: pad + inner + 6 - accept.frame.width, y: y))
+        cancel.setFrameOrigin(NSPoint(x: accept.frame.minX - 4 - cancel.frame.width, y: y))
+        return NSSize(width: inner + 2 * pad, height: y + ChipButton.height + 10)
+    }
+    override func target(_ p: NSPoint) -> NSView? {
+        [cancel, accept].first { $0.frame.contains(p) } ?? (scroll.frame.contains(p) && message.frame.height > scroll.frame.height + 1 ? scroll : nil)
+    }
+}
