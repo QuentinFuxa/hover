@@ -5,9 +5,8 @@ import DiveKit
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     let agent = Agent()
     let companion = Companion()
-    let composer = Composer()
     let orb = StatusOrb()
-    let answerBubble = AnswerBubble()
+    lazy var answerBubble = AnswerBubble(under: orb)
     let ink = InkOverlay()
     let confirm = ConfirmPill()
     let updates = Updater()
@@ -46,14 +45,12 @@ import DiveKit
             return
         }
         agent.executor.input.onPointer = { [weak self] p in
-            self?.orb.agentPointer(at: p); self?.answerBubble.agentPointer(at: p); self?.companion.point(at: p)
+            self?.orb.agentPointer(at: p); self?.companion.point(at: p)
         }
         agent.executor.input.onClick = { [weak self] p in
-            self?.orb.agentPointer(at: p); self?.answerBubble.agentPointer(at: p); self?.companion.press(at: p)
+            self?.orb.agentPointer(at: p); self?.companion.press(at: p)
         }
-        agent.onLevel = { [weak self] level in
-            self?.orb.level(level); self?.composer.level(level)
-        }
+        agent.onLevel = { [weak self] level in self?.orb.level(level) }
         agent.onUserPointer = { [weak self] in self?.companion.userMoved() }
         agent.onPause = { [weak self] on in self?.pause(on) }
         agent.onTurnTaken = { [weak self] in
@@ -71,7 +68,7 @@ import DiveKit
             }
             self.answerBubble.update(prefix, final: false)
         }
-        // A question answered while the task goes on: the caption only, the orb keeps telling the task.
+        // A question answered while the task goes on: the bubble only, the orb keeps telling the task.
         agent.onAside = { [weak self] aside in
             guard let self else { return }
             switch aside {
@@ -101,17 +98,14 @@ import DiveKit
             guard let self, !self.live else { return }
             self.paint()
         }
-        // While the H key is missing, a click on the orb opens the Vault. The list it opens holds the question too: the
-        // caption can go.
+        // While the H key is missing, the orb opens on nothing and a click on it opens the Vault. The list it opens holds the
+        // question too: the bubble can go.
+        orb.isReady = { Credentials.holoKey() != nil }
         orb.onOrbClick = { [weak self] in
             if let self, self.question { self.question = false; self.answerBubble.dismiss(); self.settle() }
             guard Credentials.holoKey() == nil else { return false }
             SetupWindowController.shared.showSettings(tab: .vault)
             return true
-        }
-        // The widget opens the composer, or the Vault while the H key is missing.
-        orb.onOpen = { [weak self] in
-            if Credentials.holoKey() == nil { SetupWindowController.shared.showSettings(tab: .vault) } else { self?.composer.show() }
         }
         orb.onMic = { [weak self] in self?.toggleVoice() }
         orb.onQuit = { NSApp.terminate(nil) }
@@ -120,21 +114,15 @@ import DiveKit
             menu.items = self?.menuBarLines() ?? []
             return menu
         }
-        composer.orbFrame = { [weak self] in self?.orb.capsule ?? .zero }
-        composer.onOpenChange = { [weak self] open in
-            if open { self?.orb.followMouseScreen() }
-            self?.orb.setHidden(open)
-        }
         agent.onPhase = { [weak self] phase in
             guard let self else { return }
             // Finished or failed: the task is over even if the agent has not flagged it yet.
             switch phase {
-            case .completed, .finished, .failed: self.composer.running = false
-            default: self.composer.running = self.agent.running
+            case .completed, .finished, .failed: self.orb.running = false
+            default: self.orb.running = self.agent.running
             }
             self.listenForStop()
-            self.composer.voice = self.agent.voiceActive || phase == .listening
-            if phase == .connecting { self.composer.handOff() }  // keyboard back to the user's app
+            if phase == .connecting, self.orb.typing { self.orb.fold() }  // keyboard back to the user's app
             self.show(phase)
         }
         agent.onInk = { [weak self] event in self?.ink.handle(event) }
@@ -157,19 +145,8 @@ import DiveKit
             self.confirm.ask(question) { [weak self] yes in self?.agent.asks.answer(yes) }
         }
         agent.onUnsureYes = { [weak self] words in self?.orb.say(words, quiet: true, hold: 6) }
-        // While a task runs, typing in the bar steers it instead of starting over.
-        // Mic: start (or end) a voice conversation. The bar folds into the orb, which shows the microphone.
-        composer.onVoice = { [weak self] in
-            guard let self else { return }
-            if self.agent.voiceActive {
-                self.confirm.finish(false); self.agent.stop("Stopped from composer")
-                self.composer.release()
-            } else if self.canListen() {
-                self.composer.release()
-                self.agent.startVoice()
-            }
-        }
-        composer.onSubmit = { [weak self] text in
+        // While a task runs, typing steers it instead of starting over.
+        orb.onSubmit = { [weak self] text in
             guard let self, self.termsAccepted() else { return }
             if Credentials.holoKey() == nil {
                 SetupWindowController.shared.showSettings(tab: .vault)
@@ -230,7 +207,6 @@ import DiveKit
                 self.orb.say("Hover is ready", detail: "⌃H to talk", quiet: true, hold: 3)
             }
         }
-        composer.release()
         runDevelopmentTask()
     }
 
@@ -284,7 +260,7 @@ import DiveKit
     /// The orb follows every word and step instead of the calm states (`liveCaptions`).
     private var live: Bool { Preferences.liveCaptions }
     /// Hover asked something and the user has not answered: the question and "Waiting for you" stay.
-    private var question = false { didSet { composer.asking = question } }
+    private var question = false { didSet { orb.asking = question } }
 
     /// What Hover is doing now; the orb shows it when it may change.
     private func hover(is state: CalmState.Shown, lasting: Double = 0) {
@@ -409,7 +385,7 @@ import DiveKit
     /// Why a task stopped, in words, for the result card.
     static let stopReasons: [String: String] = [
         "Escape pressed twice": "You pressed Esc twice.", "Stop shortcut pressed": "You pressed ⌘⇧.",
-        "Stopped from the Dock": "Stopped from the Dock.", "Stopped from composer": "Stopped from the bar.",
+        "Stopped from the Dock": "Stopped from the Dock.",
         "Stopped from the menu": "Stopped from the menu.", "Stopped": "You said stop.",
         "Blocked or interrupted by user input.": "You took the mouse or the keyboard.",
     ]
@@ -417,8 +393,8 @@ import DiveKit
     /// A question asked by keyboard is answered by keyboard: the field opens again.
     private func openForReply() {
         guard question, !agent.voiceActive else { return }
-        if !composer.isVisible { composer.showForReply() }
-        if !live { settle(after: 0.2) }  // once the orb has stepped aside
+        if !orb.typing { orb.typeForReply() }
+        if !live { settle() }
     }
 
     /// The orb's rest state: listening (Iris, with the voice) or the microphone off (graphite).
@@ -429,7 +405,6 @@ import DiveKit
             self.workText = nil
             let on = self.agent.voiceActive
             self.orb.micState = !on ? .off : self.userSpeaking ? .hearing : .listening
-            self.orb.passThrough = false
             guard self.live else { return self.hover(is: self.question ? .asking : on ? .listening : .off) }
             self.orb.state = on ? .listening : .waiting; self.orb.ink = on ? .iris : .steel
             if !on { self.orb.say(nil) } else if !self.userSpeaking { self.sayListening() }
@@ -440,7 +415,7 @@ import DiveKit
 
     /// The orb's picture of an action: typing writes, going somewhere searches, scrolling reads,
     /// clicks and keys work.
-    static func orbState(forCaption caption: String) -> ThinkingOrbView.State {
+    static func orbState(forCaption caption: String) -> Sphere.State {
         let verb = caption.components(separatedBy: " · ").first ?? ""
         switch verb {
         case "Type": return .writing
@@ -466,7 +441,6 @@ import DiveKit
             record { $0.request = asked }
         }
         settleWork?.cancel()
-        orb.passThrough = true
     }
 
     private func show(_ phase: Agent.Phase) {
@@ -555,10 +529,11 @@ import DiveKit
             orb.hideCard()
             // A question, the one before an order included, stays until the user answers it.
             question = ReplyPolicy.asksBack(answer)
-            answerBubble.update(answer, final: true, stays: question)
+            // The open list already shows an answer.
+            if orb.listed, !question { answerBubble.dismiss() } else { answerBubble.update(answer, final: true, stays: question) }
             taskStartedAt = nil
             if live { orb.say(nil); orb.state = .done; orb.ink = .iris }
-            // A typed request: the field opens once the question is written, and the orb waits until then.
+            // A typed request: the field opens once the question is written, and the sphere waits until then.
             if live || !question || agent.voiceActive { settle(after: live ? 1.4 : 0) }
         case .failed(let message):
             question = false
@@ -670,7 +645,7 @@ import DiveKit
             i.target = self
         }
         appItem.submenu = app
-        // Edit menu so ⌘V/⌘A work in the composer.
+        // Edit menu so ⌘V/⌘A work in the request field.
         let editItem = NSMenuItem(); main.addItem(editItem)
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
@@ -783,7 +758,7 @@ import DiveKit
     @objc func stopFromDock() { confirm.finish(false); agent.stop("Stopped from the Dock") }
     @objc func clearInk() { ink.handle(.clear(id: nil)) }
 
-    @objc func openBar() { composer.show() }
+    @objc func openBar() { orb.type() }
     @objc func stopTask() { confirm.finish(false); agent.stop("Stopped from the menu") }
     @objc func stopFromShortcut() { confirm.finish(false); agent.stop("Stop shortcut pressed") }
 
@@ -805,7 +780,7 @@ import DiveKit
     func toggleVoice() {
         if agent.voiceActive {
             answerBubble.dismiss()
-            confirm.finish(false); agent.stop(nil); companion.finish(); composer.voice = false
+            confirm.finish(false); agent.stop(nil); companion.finish()
             orb.state = .waiting; orb.ink = .steel
             orb.micState = .off
             userSpeaking = false; question = false
@@ -814,7 +789,9 @@ import DiveKit
             orb.say("Mic off · ⌃H to talk", quiet: true, hold: 2.5)
         } else {
             guard canListen() else { return }
-            if composer.isVisible { composer.handOff() }; agent.startVoice()
+            if orb.typing { orb.fold() }
+            orb.followMouseScreen()
+            agent.startVoice()
         }
     }
 
@@ -867,7 +844,7 @@ import DiveKit
     /// ⌘⇧ and the "." key of the layout in use: called again when the layout changes, and when a task starts or ends.
     /// The new key works before the old one is given up.
     func listenForStop() {
-        let wanted = StopShortcut.codes(running: composer.running)
+        let wanted = StopShortcut.codes(running: orb.running)
         for code in wanted where stopHotKeys[code] == nil {
             var key: EventHotKeyRef?
             RegisterEventHotKey(
@@ -897,7 +874,7 @@ import DiveKit
                     switch which {
                     case 2: app.stopFromShortcut()
                     case 3: app.toggleVoice()
-                    case 1: app.prepare(); app.composer.toggle()
+                    case 1: app.prepare(); app.orb.toggleTyping()
                     default: break
                     }
                 }
@@ -911,7 +888,7 @@ import DiveKit
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(layoutChanged), name: .init(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil,
             suspensionBehavior: .deliverImmediately)
-        // ⌃⌥V: talk to Hover without opening the composer (⌥-only shortcuts never fire on recent macOS).
+        // ⌃⌥V: talk to Hover without opening the field (⌥-only shortcuts never fire on recent macOS).
         RegisterEventHotKey(
             UInt32(kVK_ANSI_V), UInt32(controlKey | optionKey),
             EventHotKeyID(signature: signature, id: 3), GetApplicationEventTarget(), 0, &voiceHotKey)
@@ -925,7 +902,7 @@ import DiveKit
 
     // MARK: hover:// URLs
     //
-    // Any web page or app can open these, so by default they can only show the composer,
+    // Any web page or app can open these, so by default they can only open the request field,
     // offer a task the user reviews first (`LinkReview`) or stop a task.
     // Scripting and tests opt in with: defaults write io.holodive.agent allowURLControl -bool YES
     //   hover://run?task=…     start a task (default: show it for review first)
@@ -935,7 +912,7 @@ import DiveKit
     //   hover://resume         continue the last stopped task
     //   hover://snapshot       debug screenshot including Hover's overlays
     //   hover://preview        play made-up steps; hover://details, hover://orbdebug: the list under the orb
-    //   hover://composer       show / hide the composer
+    //   hover://composer       open / close the request field
     //   hover://permissions    write what macOS grants to a local file
     //   hover://stop
     // Links written before the app was renamed (holoprime://) work the same.
@@ -999,12 +976,12 @@ import DiveKit
                 try? data.write(to: TaskLog.root.appendingPathComponent("permissions.json"))
             }
             return
-        case "composer": composer.toggle(); return
+        case "composer": orb.toggleTyping(); return
         case "stop": confirm.finish(false); agent.stop("Stopped from the menu"); return
         case "run" where !scripting:
             guard let task = value("task").flatMap(LinkTask.init), NSApp.modalWindow == nil else { return }
             guard !agent.running else { orb.say("Ignored a link: a task is running", quiet: true, hold: 3); return }
-            if LinkReview.ask(task), !agent.running { composer.onSubmit?(task.text) }
+            if LinkReview.ask(task), !agent.running { orb.onSubmit?(task.text) }
             return
         default:
             guard scripting else { NSLog("Hover: ignored \(url.host ?? "") URL (allowURLControl is off)"); return }

@@ -191,7 +191,7 @@ func done() -> String { sh("curl -s http://open.test/done") }
                 check(text.minY >= 8 && content.bounds.maxY - text.maxY >= 8, "\(name): the text has room above and below: \(text) in \(content.bounds)")
                 check(parts.count == 3 && apart && parts.allSatisfy { $0.width > 20 }, "\(name): nothing overlaps: \(parts)")
             }
-            guard let button = content.subviews.flatMap(\.subviews).filter({ $0 is ChipButton }).dropFirst(yes ? 1 : 0).first else {
+            guard let button = content.subviews.flatMap(\.subviews).filter({ $0 is PillButton }).dropFirst(yes ? 1 : 0).first else {
                 check(false, "\(name): its buttons"); continue
             }
             let middle = panel.convertPoint(toScreen: button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil))

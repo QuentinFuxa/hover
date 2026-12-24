@@ -142,8 +142,8 @@ private final class InkView: NSView {
         detail.textColor = H.steel
         detail.lineBreakMode = .byTruncatingMiddle
         detail.isHidden = question.detail.isEmpty
-        let cancel = ChipButton(title: question.french ? "Annuler" : "Cancel", filled: false) { [weak self] in self?.finish(false) }
-        let yes = ChipButton(title: question.french ? "Oui" : "Yes", filled: true) { [weak self] in self?.finish(true) }
+        let cancel = PillButton(title: question.french ? "Annuler" : "Cancel", filled: false) { [weak self] in self?.finish(false) }
+        let yes = PillButton(title: question.french ? "Oui" : "Yes", filled: true) { [weak self] in self?.finish(true) }
 
         let buttons = cancel.intrinsicContentSize.width + yes.intrinsicContentSize.width + 48
         // A little more than the text: at its exact width, one line is measured as two.
@@ -211,7 +211,7 @@ private final class InkView: NSView {
 }
 
 /// A text button for the confirm pill: "Yes" is the one Paper chip, "Cancel" plain Limestone text.
-final class ChipButton: NSView {
+final class PillButton: NSView {
     private let title: String, filled: Bool, action: () -> Void
     init(title: String, filled: Bool, action: @escaping () -> Void) {
         self.title = Phrases.shown(title); self.filled = filled; self.action = action
