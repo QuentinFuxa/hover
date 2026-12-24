@@ -123,11 +123,9 @@ public enum Decide {
     /// someone else (a colleague, a call, thinking aloud)? `lastRequest`: what the assistant was asked last.
     public static func addressedQuestion(_ text: String, app: String?, lastRequest: String?, asked: String? = nil) -> String {
         var q =
-            "A Mac's microphone is always on in an open-plan office. Most of what it hears is the user talking with colleagues, "
-            + "on calls or to themselves, and is not for the computer. The user can also give spoken orders to an assistant that "
-            + "operates the Mac: it opens apps and sites, clicks, types, writes and sends messages, searches, scrolls, reads the screen "
-            + "and answers questions about it. Orders to it are instructions or questions about the computer and what is on screen, "
-            + "or a correction of what it is doing."
+            "The user has turned on the microphone to talk to the assistant that operates the Mac: it opens apps and sites, clicks, "
+            + "types, writes and sends messages, searches, scrolls, reads the screen and answers questions about it. Most of what it "
+            + "hears is for the assistant. Sometimes the user talks with a colleague, on a call or to themselves instead."
         if let app { q += "\nThe app in front: \(app)." }
         if let lastRequest { q += "\nThe last order the assistant received: \u{201C}\(lastRequest)\u{201D}." }
         if let asked {
@@ -137,10 +135,10 @@ public enum Decide {
         }
         q += "\nJust heard: \u{201C}\(text)\u{201D}"
         q +=
-            "\nIs this an order or question for the assistant? Social talk, plans, opinions, questions for a person (\u{201C}where do "
-            + "we eat?\u{201D}, \u{201C}can you send me the doc?\u{201D} said to a colleague) and talk on a call are not. "
-            + "Small talk that would suit an AI as well (\u{201C}what are you?\u{201D}, \u{201C}do you like jazz?\u{201D}, \u{201C}tell me something funny\u{201D}) "
-            + "is for the assistant; what only a person who knows the user could answer is not."
+            "\nIs this for the assistant? Orders, questions, corrections and answers are, and so is small talk that would suit an AI "
+            + "(\u{201C}what are you?\u{201D}, \u{201C}do you like jazz?\u{201D}, \u{201C}tell me something funny\u{201D}). Social talk, plans, "
+            + "opinions, questions for a person (\u{201C}where do we eat?\u{201D}, \u{201C}can you send me the doc?\u{201D} said to a "
+            + "colleague) and talk on a call are not."
         return q
     }
 }

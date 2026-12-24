@@ -53,6 +53,9 @@ import simd
     private var leaving: Task<Void, Never>?
 
     var isPreviewing: Bool { playback != nil && !final }
+    /// What a click on the caption does. A caption that offers something gives way to any other.
+    private var action: (() -> Void)?
+    var isFree: Bool { playback == nil || action != nil }
     /// The last character of a final reply is on screen.
     var onWritten: (() -> Void)?
     /// The caption answers a question asked beside a running task: the task's own progress leaves it up.
@@ -71,6 +74,11 @@ import simd
         caption.onDrag = { [weak self] in self?.drag(by: $0, ended: $1) }
         caption.onScroll = { [weak self] in self?.scroll(by: $0) }
         caption.onClose = { [weak self] in self?.close() }
+        caption.onPress = { [weak self] in
+            guard let action = self?.action else { return }
+            self?.dismiss()
+            action()
+        }
     }
 
     private func close() {
@@ -123,7 +131,7 @@ import simd
 
     /// The parser supplies cumulative prefixes, so a partial escape can be
     /// skipped, and finishing never starts the same sentence a second time.
-    func update(_ answer: String, final: Bool, aside: Bool = false, stays: Bool = false) {
+    func update(_ answer: String, final: Bool, aside: Bool = false, stays: Bool = false, action: (() -> Void)? = nil) {
         let reply = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !reply.isEmpty else { dismiss(); return }
         if let closed {
@@ -146,6 +154,7 @@ import simd
         self.final = final
         self.aside = aside
         self.stays = stays
+        self.action = action
         guard playback == nil else { return }
         playback = Task { [weak self] in await self?.play() }
     }
@@ -162,6 +171,7 @@ import simd
         text = ""
         final = false
         aside = false
+        action = nil
         guard panel.isVisible, !reducedMotion else { gone(); return }
         move(to: Self.away(target))
         leaving = Task { [weak self] in
@@ -407,6 +417,7 @@ final class AnswerCaption: NSView {
     var onDrag: ((NSSize, Bool) -> Void)?
     var onScroll: ((CGFloat) -> Void)?
     var onClose: (() -> Void)?
+    var onPress: (() -> Void)?
 
     private let glass: NSView
     /// Ink over the glass: its own tint is too light for white text over a white page.
@@ -464,8 +475,10 @@ final class AnswerCaption: NSView {
     override func mouseDragged(with event: NSEvent) { moved(ended: false) }
     override func mouseUp(with event: NSEvent) {
         moved(ended: true)
+        let clicked = press != nil && !dragging
         press = nil; dragging = false
         NSCursor.openHand.set()
+        if clicked { onPress?() }
     }
     private func moved(ended: Bool) {
         guard let press else { return }
@@ -474,6 +487,7 @@ final class AnswerCaption: NSView {
         if hypot(delta.width, delta.height) > 4 { dragging = true }
         if dragging { onDrag?(delta, ended) }
     }
+    override func accessibilityPerformPress() -> Bool { onPress?(); return onPress != nil }
     override func scrollWheel(with event: NSEvent) {
         onScroll?(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * AnswerPage.line)
     }

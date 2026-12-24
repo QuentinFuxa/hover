@@ -74,6 +74,20 @@ import Foundation
     check(
         Agent.justOpened(100, saidAt: 104) && !Agent.justOpened(100, saidAt: 130) && !Agent.justOpened(nil, saidAt: 104),
         "what is said just after opening the microphone is for Hover")
+
+    // "And the second one?" after an answer skips the check; the talk that follows does not keep itself going.
+    var followUp = FollowUp()
+    followUp.took(sure: true)
+    check(!followUp.covers(100), "nothing to follow before the order is over")
+    followUp.ended(at: 100)
+    check(followUp.covers(129) && !followUp.covers(130), "words soon after an order go on with it")
+    followUp.took(sure: false)
+    followUp.ended(at: 120)
+    check(!followUp.covers(121), "words taken unchecked do not open the next ones")
+
+    check(
+        Phrases.leftAlone("ouvre mon agenda").hasPrefix("Pas pour moi ?") && Phrases.leftAlone("open my calendar").contains("“open my calendar”"),
+        "words left alone are offered in their own language")
 }
 
 // The judge: Holo names the effect, code decides to ask.

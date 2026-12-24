@@ -76,6 +76,9 @@ On hosted H, a model checks whether a sentence was directed at Hover.
 The app can prepare a response while it waits. A failed check drops that turn.
 For a minute after Hover asks you something, the check also gets that question, so a short answer such as a name counts.
 Sentences begun in the first 30 seconds after you open the microphone skip it: you have just turned to Hover.
+So does the next sentence in the 30 seconds after a request ends. A sentence taken this way does not open another 30 seconds, so
+talk in the room cannot keep Hover going.
+A sentence of two words or more that is left alone shows as “Not for me?”: click it and Hover does it.
 Push-to-talk, explicit wake word mode and self-hosted models skip this extra call.
 Stop remains immediate. If the connection to the speech service was lost, Hover connects again and sends the recording of
 what you just said; it reports an error only when that fails too. Speech hints use built-in terms and vocabulary you supply.

@@ -562,6 +562,9 @@ import ImageIO
     nonisolated static func justOpened(_ openedAt: TimeInterval?, saidAt: TimeInterval) -> Bool {
         openedAt.map { saidAt - $0 < 30 } ?? false
     }
+    private var followUp = FollowUp()
+    /// The user clicked words that Hover had left alone.
+    private var vouched = false
     /// The sensitivity or the learned voice level changed in the preferences.
     public func retuneVoice() { ears?.retune() }
     /// Microphone level 0…1 while a voice session runs.
@@ -682,7 +685,7 @@ import ImageIO
 
     // MARK: asides: questions answered beside the task
 
-    public enum Aside: Sendable { case partial(String), answer(question: String, String), failed }
+    public enum Aside: Sendable { case partial(String), answer(question: String, String), leftAlone(String), failed }
     /// The answer to a question asked during a task, as it is written. The task's own phases go on.
     public var onAside: ((Aside) -> Void)?
     private var asideTask: Task<Void, Never>?
@@ -1060,11 +1063,13 @@ import ImageIO
             // The words heard before the reply are forgotten: the answer begins now.
             self?.speechFrom = nil
             self?.wait.readAloud(at: ProcessInfo.processInfo.systemUptime)
+            self?.followUp.ended(at: ProcessInfo.processInfo.systemUptime)
         }
         await startStream(executor.background.flatMap(Self.display(of:)) ?? ScreenCapture.displayUnderPointer())
         guard isCurrent(gen), !Task.isCancelled else { return }
         voiceActive = true
         voiceOpenedAt = pushToTalk ? nil : ProcessInfo.processInfo.systemUptime
+        followUp = FollowUp()
         emit(gen, .listening)
     }
 
@@ -1128,7 +1133,9 @@ import ImageIO
             // Said to someone else in the room, it must not erase anything.
             if let verdict = addressed(text, saidAt: from, gen: gen) {
                 Task { @MainActor [weak self] in
-                    guard await verdict.value, let self, self.isCurrent(gen), self.speechRevision == revision else { return }
+                    let ok = await verdict.value
+                    guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
+                    guard ok else { self.leaveAlone(text); return }
                     self.forgetConversation(asked: text)
                 }
             } else {
@@ -1148,7 +1155,9 @@ import ImageIO
             turnEnd = now
             if let verdict = addressed(text, saidAt: from, gen: gen) {
                 Task { @MainActor [weak self] in
-                    guard await verdict.value, let self, self.isCurrent(gen), self.speechRevision == revision else { return }
+                    let ok = await verdict.value
+                    guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
+                    guard ok else { self.leaveAlone(text); return }
                     self.instant(command, text: text, gen: gen)
                 }
             } else {
@@ -1221,7 +1230,7 @@ import ImageIO
         Task { @MainActor [weak self] in
             let ok = await verdict?.value ?? true
             guard let self, self.isCurrent(gen), self.gate === held, held.accepts(decision) else { return }
-            guard ok else { self.abortSpeculation(); return }
+            guard ok else { self.abortSpeculation(); self.leaveAlone(text); return }
             self.takenWords = text
             self.emit(gen, .thinking)
             let wait = settled - ProcessInfo.processInfo.systemUptime
@@ -1235,9 +1244,28 @@ import ImageIO
         }
     }
 
+    /// Words judged not for Hover. They are shown, so that a mistake costs a click instead of saying it all again.
+    private func leaveAlone(_ text: String) {
+        guard voiceActive, !busy, words(text) >= 2 else { return }
+        onAside?(.leftAlone(text))
+    }
+
+    /// The user says that words left alone were for Hover after all.
+    public func takeAnyway(_ text: String) {
+        guard voiceActive, !busy else { return }
+        log?.event("takenAnyway", ["text": text])
+        vouched = true
+        defer { vouched = false }
+        turn(text, gen: generation)
+    }
+
     /// The hosted hands-free check overlaps inference. A failed check never authorizes an action.
     private func addressed(_ text: String, saidAt: TimeInterval, gen: Int) -> Task<Bool, Never>? {
-        guard !Self.justOpened(voiceOpenedAt, saidAt: saidAt) else { return nil }
+        let sure = vouched || Self.justOpened(voiceOpenedAt, saidAt: saidAt)
+        if sure || followUp.covers(saidAt) {
+            followUp.took(sure: sure)
+            return nil
+        }
         guard settings.addressedCheck, !pushToTalk, !settings.wakeWord, !HoloClient.isSelfHosted, let client else { return nil }
         let front = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? lastOtherApp : $0 }
         // Once an answer is accepted, its task runs and the question is closed.
@@ -1250,7 +1278,10 @@ import ImageIO
             do {
                 let v = try await Decide.yes(question, client: client)
                 self?.log?.event("addressed", metrics: .init(ms: v.ms, p: (v.yes * 1000).rounded() / 1000), debug: ["text": text])
-                return v.yes >= threshold
+                guard v.yes >= threshold else { return false }
+                self?.followUp.took(sure: true)
+                self?.followUp.ended(at: ProcessInfo.processInfo.systemUptime)  // a shortcut is over at once
+                return true
             } catch {
                 self?.log?.event("addressedFailed", ["error": "\(error)"])
                 return false
@@ -1373,6 +1404,7 @@ import ImageIO
             } else {
                 self.joinAsides()
                 self.endedAt = ProcessInfo.processInfo.systemUptime
+                self.followUp.ended(at: ProcessInfo.processInfo.systemUptime)
             }
             switch outcome {
             case .answered(let a):
