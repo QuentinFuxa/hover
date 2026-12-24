@@ -29,6 +29,14 @@ import Foundation
     /// `english` in the language of the user. Anything that is not one of Hover's own sentences comes back as it is.
     public static func shown(_ english: String) -> String { french ? inFrench(english) : english }
 
+    /// Offers words judged not for Hover, in their own language: they are no request, so the language of the rest stays.
+    public static func leftAlone(_ words: String) -> String {
+        let shown = words.count > 90 ? words.prefix(90).trimmingCharacters(in: .whitespaces) + "…" : words
+        return SpokenLanguage.of(words) == "fr"
+            ? "Pas pour moi ? Cliquez ici pour que je le fasse : « \(shown) »"
+            : "Not for me? Click here and I'll do it: “\(shown)”"
+    }
+
     nonisolated static func inFrench(_ english: String) -> String {
         if let exact = sentences[english] { return exact }
         for (pattern, french) in forms {

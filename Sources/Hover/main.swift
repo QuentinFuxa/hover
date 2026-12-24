@@ -80,6 +80,9 @@ import DiveKit
                 self.answerBubble.update(answer, final: true, aside: true)
                 self.conversation.answered(question, answer)
                 self.orb.update(self.conversation)
+            case .leftAlone(let words):
+                guard self.answerBubble.isFree, !self.question else { return }
+                self.answerBubble.update(Phrases.leftAlone(words), final: true) { [weak self] in self?.agent.takeAnyway(words) }
             case .failed: self.answerBubble.update("I couldn't answer that just now.", final: true, aside: true)
             }
         }
