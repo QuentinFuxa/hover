@@ -140,9 +140,12 @@ func checkField(_ probe: Object) throws -> Object {
                 }.count ?? 0)
         }
         let trim = !cache || shown + 1 > 5
-        if trim { Agent.demoteOlder(&history) }
-        history.append(Agent.observation(jpeg, context: "Frontmost app: Browser"))
-        if trim { Agent.trimImages(&history, keep: Agent.Settings().images) }
+        if trim {
+            history = Agent.observing(
+                jpeg, text: ScreenText(jpeg), context: "Frontmost app: Browser", in: history, after: 1, keep: Agent.Settings().images)
+        } else {
+            history.append(Agent.observation(jpeg, context: "Frontmost app: Browser"))
+        }
         step += 1
         let enabled = input["evidence"] as? Bool == true
         let notice =

@@ -60,7 +60,7 @@ enum HumanCheck {
     }
 
     /// The point is on the row of such a box: its square is left of the words, and Holo may only have called it "checkbox".
-    static func isOnBox(_ x: Double, _ y: Double, in lines: [WorkingMemory.Line]) -> Bool {
+    static func isOnBox(_ x: Double, _ y: Double, in lines: [ScreenText.Line]) -> Bool {
         lines.contains { line in
             let box = line.box, tall = box.height * 0.6
             let row = CGRect(x: box.minX - 60, y: box.minY - tall, width: box.width + 70, height: box.height + 2 * tall)
@@ -69,7 +69,7 @@ enum HumanCheck {
     }
 
     /// The field of the letters to copy: it has any name, and comes under their sentence.
-    static func isUnderLetters(_ x: Double, _ y: Double, in lines: [WorkingMemory.Line]) -> Bool {
+    static func isUnderLetters(_ x: Double, _ y: Double, in lines: [ScreenText.Line]) -> Bool {
         lines.contains { line in
             let box = line.box
             let field = CGRect(x: box.minX - 60, y: box.maxY, width: box.width + 120, height: 200)
@@ -91,14 +91,14 @@ enum HumanCheck {
 
     /// The lines, then each one joined with the line straight below it: the box's sentence often takes two in French, with the maker's name
     /// beside it.
-    static func joined(_ lines: [WorkingMemory.Line]) -> [WorkingMemory.Line] {
+    static func joined(_ lines: [ScreenText.Line]) -> [ScreenText.Line] {
         lines
             + lines.flatMap { line in
                 lines.compactMap { next in
                     let a = line.box, b = next.box, drop = b.midY - a.midY
                     guard drop > 0, drop <= 1.9 * max(a.height, b.height), abs(a.minX - b.minX) <= 12, plain(line.text).split(separator: " ").count <= 7
                     else { return nil }
-                    return WorkingMemory.Line(text: line.text + " " + next.text, box: a.union(b))
+                    return ScreenText.Line(text: line.text + " " + next.text, box: a.union(b))
                 }
             }
     }

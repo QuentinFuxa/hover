@@ -32,7 +32,7 @@ func humanCheckWords() {
             && HumanCheck.isBox("I'm not a robot checkbox", title: true), "a request to tick the box changes nothing")
 
     // Its square is on the left of the words; the rows above and below are other boxes.
-    func line(_ text: String, y: Double) -> WorkingMemory.Line { .init(text: text, box: CGRect(x: 420, y: y, width: 110, height: 20)) }
+    func line(_ text: String, y: Double) -> ScreenText.Line { .init(text: text, box: CGRect(x: 420, y: y, width: 110, height: 20)) }
     let form = [line("Send me offers", y: 400), line("I'm not a robot", y: 430), line("I accept the terms", y: 460)]
     check(HumanCheck.isOnBox(395, 440, in: form) && HumanCheck.isOnBox(470, 432, in: form), "the square or the words")
     check(
@@ -44,7 +44,7 @@ func humanCheckWords() {
     check(![(470.0, 380.0), (470, 650), (900, 560)].contains { HumanCheck.isUnderLetters($0.0, $0.1, in: copied) }, "no other field")
 
     // In a narrow box the sentence takes two lines, with the maker's name read between them.
-    func narrow(_ first: String, _ second: String, left: Double = 246) -> [WorkingMemory.Line] {
+    func narrow(_ first: String, _ second: String, left: Double = 246) -> [ScreenText.Line] {
         HumanCheck.joined([
             .init(text: first, box: CGRect(x: 245, y: 434, width: 94, height: 20)), .init(text: "Filtrel", box: CGRect(x: 368, y: 435, width: 37, height: 17)),
             .init(text: "Confidentialité", box: CGRect(x: 359, y: 452, width: 55, height: 14)),

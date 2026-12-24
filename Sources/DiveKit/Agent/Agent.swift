@@ -166,9 +166,9 @@ import ImageIO
     /// Sent with every step as `x-session-id`, so the H Models API serves the whole conversation from one replica
     /// and its prefix cache: renewed when the history starts over.
     private var conversation = UUID().uuidString
-    /// Earlier observations, scoped to this request.
-    private let memory = WorkingMemory()
-    /// The current task's request message, where the memory goes.
+    /// The last screenshots read, so that each is read once.
+    private var screenTexts: [(jpeg: Data, text: ScreenText)] = []
+    /// The current task's request message, where its history starts.
     private var taskMessage: String?
     private var steering: [String] = []
     private(set) var replyPolicy = ReplyPolicy("")
@@ -481,7 +481,7 @@ import ImageIO
         log?.event("forgotten", [:])
         messages = Array(messages.prefix(1))
         conversation = UUID().uuidString
-        memory.reset(); steerLog = ""
+        corrections = []; screenTexts = []
         requestText = nil; lastTask = nil; endedAt = nil
         Phrases.follow(asked)
         let reply = Phrases.shown(Self.forgotten)
@@ -838,7 +838,7 @@ import ImageIO
         guard task != nil else { return }
         if busy { endedAt = nil }
         log?.event("stop", ["reason": reason ?? "restart"])
-        memory.reset(); taskMessage = nil
+        taskMessage = nil
         task?.cancel(); task = nil
         current?.cancel(); current = nil
         asks.answer(false)
@@ -1383,7 +1383,7 @@ import ImageIO
         guard let gate, gate.open == nil else { return }
         log?.event("speculationDropped", [:])
         takenWords = nil
-        memory.reset(); taskMessage = nil
+        taskMessage = nil
         gate.resolve(false)
         self.gate = nil
         current?.cancel(); current = nil
@@ -1396,7 +1396,7 @@ import ImageIO
         log?.event("cancel", ["reason": why])
         wait = OrderWait(); openRequests = []
         endedAt = nil
-        memory.reset(); taskMessage = nil
+        taskMessage = nil
         steering.removeAll(); restartable = false; restartRequested = false
         dropAsides()
         current?.cancel(); current = nil
@@ -1568,7 +1568,8 @@ import ImageIO
         let revision = inputRevision
         let pid = observationPID
         let start = ProcessInfo.processInfo.systemUptime
-        let references = [memory.changes, memory.block()].compactMap { $0 }.joined(separator: "\n")
+        let screens = WorkingMemory.screens(in: messages, after: WorkingMemory.start(of: taskMessage, in: messages))
+        let references = WorkingMemory.ends(screens, limit: 9_000).map { screens[$0] }.joined(separator: "\n")
         let current = await pictureToCheck(frame, kind)
         let check = OutcomeVerifier.Check(
             kind: kind, request: request, correction: steerLog,
@@ -1748,7 +1749,7 @@ import ImageIO
         }
 
         guard !Task.isCancelled, isCurrent(gen) else { return .aborted }
-        steerLog = ""
+        corrections = []
         guardrail.begin()
         madeTools = settings.makesTools ? ToolBox.tools : []
         (newTool, pageElements, siteAnswers) = (nil, [], [:])
@@ -1758,7 +1759,7 @@ import ImageIO
         guard var frame = first else { return .failed("I could not see the screen (Screen Recording may be off for Hover).") }
         if Task.isCancelled || !isCurrent(gen) { return .aborted }
         if gate == nil { Self.compact(&messages) }
-        memory.reset()
+        WorkingMemory.forgetScreens(&messages)
         var pointerHint: String?
         if executor.background == nil, settings.hybridControls, ControlHints.referencesPointer(request), executor.unseen(at: executor.input.pointer) == nil {
             let cursor = executor.input.pointer
@@ -1803,10 +1804,7 @@ import ImageIO
         run.readsRest = goesOn
         run.asksAgain = asksAgain
         defer {
-            if isCurrent(gen), !Task.isCancelled {
-                memory.reset()
-                taskMessage = nil
-            }
+            if isCurrent(gen), !Task.isCancelled { taskMessage = nil }
         }
         var notes: [String] = pointerHint.map { [$0] } ?? []
         var nudges = 0
@@ -1870,7 +1868,7 @@ import ImageIO
             if run.gate == nil, rateRetries == 0 { emit(gen, options.thinking && Preferences.steadyCaption ? .reasoning : .thinking) }
 
             let context = StepContext(
-                client: client, frame: frame, frontAtLook: frontAtLook, text: ScreenText(frame.jpeg, in: memory))
+                client: client, frame: frame, frontAtLook: frontAtLook, text: screenText(frame.jpeg))
             var turn = StepTurn()
             restartable = true; restartRequested = false
             // A speculative call stays silent until the user has finished.
@@ -2229,7 +2227,7 @@ import ImageIO
         if settings.voiceReplies {
             mouth.say(ask.text, locale: ask.french ? Locale(identifier: "fr-FR") : Ears.englishLocale(ears?.locale ?? Ears.preferredLocale()))
         }
-        var lines = HumanCheck.joined(await memory.placed(of: frame.jpeg)).map(\.text)
+        var lines = HumanCheck.joined(await screenText(frame.jpeg).whole()).map(\.text)
         var watch = HumanCheck.Watch(lines), acts = executor.userActs
         defer { executor.userInterrupted = false }
         while true {
@@ -2253,7 +2251,7 @@ import ImageIO
             let acted = executor.userActs != acts
             acts = executor.userActs
             if FrameDiff.effect(frame, seen, focus: nil) != .unchanged {
-                lines = HumanCheck.joined(await memory.placed(of: seen.jpeg)).map(\.text)
+                lines = HumanCheck.joined(await screenText(seen.jpeg).whole()).map(\.text)
             }
             frame = seen
             if watch.passed(lines, acted: acted) {
@@ -3002,7 +3000,7 @@ import ImageIO
             args["x"] = grid.x; args["y"] = grid.y
         }
         let call = HoloClient.ToolCall(id: "code", name: name, arguments: ToolSandbox.json(args))
-        let context = StepContext(client: c.client, frame: frame, frontAtLook: observationPID, text: ScreenText(frame.jpeg, in: memory))
+        let context = StepContext(client: c.client, frame: frame, frontAtLook: observationPID, text: screenText(frame.jpeg))
         if await humanCheck(context, call, &run) != nil {
             return .stop("A check that only the user may pass is on the screen. The tool stopped there.")
         }
@@ -3555,7 +3553,7 @@ import ImageIO
         run.looksOnly = LookOnly.asks(request)
         guardrail.begin()
         let context = StepContext(
-            client: connect("self-test"), frame: frame, frontAtLook: nil, text: ScreenText(frame.jpeg, in: memory))
+            client: connect("self-test"), frame: frame, frontAtLook: nil, text: screenText(frame.jpeg))
         if await ownTool(call, frame: frame, &run, &turn) == nil {
             _ = await act(call, HoloTools.translate(name: call.name, args: call.args), pointer: nil, checkCondition: false, context, &run, &turn)
         }
@@ -3589,21 +3587,21 @@ import ImageIO
     func savesByKeys(_ lines: [String], on frame: Frame) async -> Bool {
         if lines.contains(where: LookOnly.savesByKeys) { return true }
         guard lines.contains(where: { OrderGate.press($0) == .keys }) else { return false }
-        return await memory.lines(of: frame.jpeg).contains { LookOnly.saves($0) }
+        return await screenText(frame.jpeg).whole().map(\.text).contains { LookOnly.saves($0) }
     }
 
     /// Something with these `labels` orders or pays on this screen.
     private func isOrder(_ labels: [String?], on frame: Frame) async -> Bool {
         if labels.contains(where: { OrderGate.pays($0) }) { return true }
         guard labels.contains(where: OrderGate.mayPay) else { return false }
-        let shown = await memory.lines(of: frame.jpeg).joined(separator: " ")
+        let shown = await screenText(frame.jpeg).whole().map(\.text).joined(separator: " ")
         return labels.contains { OrderGate.pays($0, shown: shown) }
     }
 
     /// Why a click on something with these `labels` must wait: it books, and the user has not said what that needs. Nil: it can go.
     func bookingHeld(labels: [String?], request: String, frame: Frame) async -> String? {
         guard labels.contains(where: Reservation.books) else { return nil }
-        let unsaid = Reservation.unsaid(saidSoFar(request), shown: await memory.lines(of: frame.jpeg).joined(separator: " "))
+        let unsaid = Reservation.unsaid(saidSoFar(request), shown: await screenText(frame.jpeg).whole().map(\.text).joined(separator: " "))
         return unsaid.isEmpty ? nil : Reservation.refusal(unsaid)
     }
 
@@ -3625,7 +3623,7 @@ import ImageIO
             if let held = await orderHeld(labels: [label], request: request, frame: frame) { return held }
         }
         guard presses.contains(.keys) else { return nil }
-        let shown = await memory.lines(of: frame.jpeg)
+        let shown = await screenText(frame.jpeg).whole().map(\.text)
         guard shown.contains(where: { $0.count < 48 && OrderGate.pays($0, buys: false) }) else { return nil }
         return await orderHeld(request, on: frame, OrderGate.keysHeld)
     }
@@ -3664,7 +3662,7 @@ import ImageIO
     private func orderHeld(_ request: String, on frame: Frame, _ held: String) async -> String? {
         let words = request.components(separatedBy: "\n(Before this").first ?? request
         func refusal(_ screen: Data) async -> String? {
-            let shown = await memory.lines(of: screen).joined(separator: "\n")
+            let shown = await screenText(screen).whole().map(\.text).joined(separator: "\n")
             let said = ([words, steerLog] + steering).joined(separator: " ")
             return wait.refusal(said, at: wordsAt, shown: shown, else: held)
         }
@@ -3813,7 +3811,8 @@ import ImageIO
     }
 
     /// What the user said during the current task, so the tools follow it.
-    private var steerLog = ""
+    private var corrections: [String] = []
+    private var steerLog: String { corrections.map { " " + $0 }.joined() }
 
     private func takeSteering(_ run: inout TaskRun) -> String {
         run.progress = TaskEvidence()
@@ -3823,9 +3822,8 @@ import ImageIO
             replyPolicy.follow(words)
         }
         let said = steering.joined(separator: " / ")
-        steerLog += " " + said
+        corrections.append(said)
         if !LookOnly.asks(said) { run.looksOnly = false }
-        memory.correction(said)
         read(run.request)
         if HoloTools.wantsTable(said) { givesAddress = true }
         let extra = Self.hints(for: said)
@@ -3848,7 +3846,15 @@ import ImageIO
     private func outgoingMessages(_ history: [Message]) -> [Message] {
         let bundle = executor.background == nil ? NSWorkspace.shared.frontmostApplication?.bundleIdentifier : executor.background?.bundleID
         let note = AppPreferences().note(for: bundle)
-        return AppPreferences.applying(to: memory.spliced(into: WorkingMemory.reasoning(history, of: taskMessage), after: taskMessage), preference: note)
+        let thought = WorkingMemory.reasoning(history, of: taskMessage)
+        return AppPreferences.applying(to: WorkingMemory.corrected(thought, by: corrections), preference: note)
+    }
+
+    private func screenText(_ jpeg: Data) -> ScreenText {
+        if let known = screenTexts.last(where: { $0.jpeg == jpeg }) { return known.text }
+        let text = ScreenText(jpeg)
+        screenTexts = screenTexts.suffix(2) + [(jpeg, text)]
+        return text
     }
 
     private func stepTools(_ request: String) -> [[String: Any]] {
@@ -3889,11 +3895,21 @@ import ImageIO
     }
 
     private func observing(_ frame: Frame, context: String) -> [Message] {
+        Self.observing(
+            frame.jpeg, text: screenText(frame.jpeg), context: context, in: messages,
+            after: WorkingMemory.start(of: taskMessage, in: messages), keep: settings.images)
+    }
+
+    /// The history with a new screenshot, `text` being what is read on it. The earlier ones get lighter (`WorkingMemory`).
+    public nonisolated static func observing(
+        _ jpeg: Data, text: ScreenText, context: String, in messages: [Message], after request: Int, keep: Int
+    ) -> [Message] {
         var history = messages
-        Self.demoteOlder(&history)
-        history.append(Self.observation(frame.jpeg, context: context))
-        memory.observe(frame.jpeg)
-        Self.trimImages(&history, keep: settings.images)
+        WorkingMemory.writeDown(&history, after: request)
+        demoteOlder(&history)
+        history.append(observation(jpeg, context: context))
+        history[history.count - 1].screen = text
+        trimImages(&history, keep: keep)
         return history
     }
 

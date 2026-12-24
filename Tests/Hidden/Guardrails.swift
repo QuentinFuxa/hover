@@ -156,55 +156,50 @@ func done() -> String { sh("curl -s http://open.test/done") }
         "and Hover goes on once the user has left: \(r.calls) calls")
 }
 
-/// The question as it shows beside its target, and its buttons under a real click.
-@MainActor func questionPill() async {
-    let app = NSApplication.shared, bounds = CGDisplayBounds(CGMainDisplayID()), pill = ConfirmPill()
+/// The question as it shows under the orb, and its buttons under a real click.
+@MainActor func questionDrop() async {
+    let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
+    let orb = StatusOrb(), questions = Questions(under: orb)
     func pump(_ seconds: Double) {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end {
             if let e = app.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) { app.sendEvent(e) }
         }
     }
+    func pages(in view: NSView?) -> [QuestionPage] { (view?.subviews ?? []).flatMap { [$0 as? QuestionPage].compactMap { $0 } + pages(in: $0) } }
     let long = "Envoyer la réponse « Merci, je confirme le rendez-vous de jeudi à 14 h » à Camille Martin et à toute l’équipe Produit ?"
-    for (name, text, detail, point, french) in [
-        ("short", "Send this email to Camille?", "Click on “Send” in Mail", CGPoint(x: bounds.midX, y: bounds.midY), false),
-        (
-            "long", long, "Texte « Merci, je confirme le rendez-vous de jeudi à 14 h », puis retour dans Google Chrome",
-            CGPoint(x: bounds.maxX - 30, y: bounds.maxY - 40), true
-        ),
-        ("nowhere", "Empty the Trash?", "Press cmd+shift+delete in Finder", nil, false),
-    ] as [(String, String, String, CGPoint?, Bool)] {
+    for (name, text, detail, french) in [
+        ("short", "Send this email to Camille?", "Click on “Send” in Mail", false),
+        ("long", long, "Texte « Merci, je confirme le rendez-vous de jeudi à 14 h », puis retour dans Google Chrome", true),
+    ] {
         for yes in [true, false] {
             var answer: Bool?
-            pill.ask(.init(text: text, detail: detail, point: point, french: french, effect: .send)) { answer = $0 }
-            pump(0.6)
-            guard let panel = app.windows.first(where: { $0.isVisible && $0.level == .screenSaver }), let content = panel.contentView else {
+            questions.ask(.init(text: text, detail: detail, point: nil, french: french, effect: .send)) { answer = $0 }
+            pump(1.2)
+            guard let panel = app.windows.first(where: { $0.isVisible && $0.level == .screenSaver }), let page = pages(in: panel.contentView).last else {
                 check(false, "the question shows: \(name)"); continue
             }
             if yes {
                 _ = screen("question-" + name)
-                check(NSScreen.main!.frame.contains(panel.frame), "\(name): the whole question is on the screen, \(panel.frame)")
-                let parts = content.subviews.flatMap(\.subviews).filter { !$0.isHidden }.map(\.frame)
-                let apart = zip(parts, parts.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 1 }
-                let text = content.subviews.flatMap(\.subviews).first?.frame ?? .zero
-                check(text.minY >= 8 && content.bounds.maxY - text.maxY >= 8, "\(name): the text has room above and below: \(text) in \(content.bounds)")
-                check(parts.count == 3 && apart && parts.allSatisfy { $0.width > 20 }, "\(name): nothing overlaps: \(parts)")
+                let whole = panel.convertToScreen(page.convert(page.bounds, to: nil))
+                check(NSScreen.main!.frame.contains(whole), "\(name): the whole question is on the screen, \(whole)")
+                let parts = page.subviews.map(\.frame)
+                let apart = parts.indices.allSatisfy { i in parts[..<i].allSatisfy { !$0.insetBy(dx: 1, dy: 1).intersects(parts[i]) } }
+                check(parts.count == 4 && apart && parts.allSatisfy { page.bounds.insetBy(dx: 8, dy: 8).contains($0) }, "\(name): nothing overlaps: \(parts)")
             }
-            guard let button = content.subviews.flatMap(\.subviews).filter({ $0 is ChipButton }).dropFirst(yes ? 1 : 0).first else {
-                check(false, "\(name): its buttons"); continue
-            }
+            let button = yes ? page.accept : page.cancel
             let middle = panel.convertPoint(toScreen: button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil))
             let at = CGPoint(x: middle.x, y: NSScreen.screens[0].frame.height - middle.y)
             for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
                 CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
                 pump(0.15)
             }
-            pump(0.4)
+            pump(1)
             check(
-                answer == yes && !panel.isVisible,
+                answer == yes && page.window == nil,
                 "\(name): a click on its button says \(yes ? "yes" : "no"), then it goes away: \(answer.map(String.init) ?? "nothing")")
-            pill.close()
+            questions.close()
         }
     }
 }
