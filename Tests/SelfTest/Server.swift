@@ -7,8 +7,8 @@ final class SimulatedServer: URLProtocol {
     /// Another answer from H's European server: a status, or 0 for a lost connection.
     nonisolated(unsafe) static var europe: Int?
     nonisolated(unsafe) private static var hosts: [String] = []
-    /// P(yes) by model, for a yes or no question; any other model needs credits (402).
-    nonisolated(unsafe) static var yes: [String: Double]?
+    /// The probability of each first token, by model; any other model needs credits (402).
+    nonisolated(unsafe) static var tokens: [String: [String: Double]]?
     private static let lock = NSLock()
     private static func model(_ request: URLRequest) -> String {
         guard let stream = request.httpBodyStream else { return "" }
@@ -29,9 +29,9 @@ final class SimulatedServer: URLProtocol {
     override func stopLoading() {}
     override func startLoading() {
         Self.lock.withLock { Self.hosts.append(request.url!.host!) }
-        if let yes = Self.yes {
-            let p = yes[Self.model(request)]
-            let tops = p.map { #"{"token":"Yes","logprob":\#(log($0))},{"token":"No","logprob":\#(log(1 - $0))}"# } ?? ""
+        if let tokens = Self.tokens {
+            let p = tokens[Self.model(request)]
+            let tops = (p ?? [:]).map { #"{"token":"\#($0.key)","logprob":\#(log($0.value))}"# }.joined(separator: ",")
             let response = HTTPURLResponse(url: request.url!, statusCode: p == nil ? 402 : 200, httpVersion: nil, headerFields: nil)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(#"{"choices":[{"logprobs":{"content":[{"top_logprobs":[\#(tops)]}]}}]}"#.utf8))
@@ -47,21 +47,35 @@ final class SimulatedServer: URLProtocol {
     }
 }
 
-/// A yes heard in the room answers the question only once a model says so, or when it names Hover.
+/// A yes to the total of an order counts only once a model says that it is for Hover, or when it names Hover.
 @MainActor private func spokenYesChecks(_ client: HoloClient) async {
-    defer { SimulatedServer.yes = nil; _ = SimulatedServer.asked() }
+    defer { SimulatedServer.tokens = nil; _ = SimulatedServer.asked() }
     let spare = "holo4-35b-a3b"
     for (words, models, expected, calls) in [
         ("Yes", [HoloModels.main: 0.9], true, 1), ("Yes", [HoloModels.main: 0.45], false, 1), ("Yes", [spare: 0.9], true, 3), ("Yes", [spare: 0.1], false, 3),
         ("Yes", [:], false, 3), ("Hover, yes", [:], true, 0), ("Oui Hover", [:], true, 0),
     ] as [(String, [String: Double], Bool, Int)] {
-        SimulatedServer.yes = models
+        SimulatedServer.tokens = models.mapValues { ["Yes": $0, "No": 1 - $0] }
         _ = SimulatedServer.asked()
         let pool = ModelPool(HoloModels.hosted, limit: 10)
         let meant = await UserAsk.isMeant(words, question: "Place the order?", app: nil, threshold: 0.2, client: client, pool: pool).yes
         let asked = SimulatedServer.asked().count
         check(meant == expected && asked == calls, "“\(words)” with \(models): \(meant), \(asked) calls")
     }
+    // Words that are no plain yes or no: Holo reads them, and only a clear yes is one.
+    for (p, expected) in [(["A": 0.95, "C": 0.05], true), (["A": 0.8, "C": 0.2], nil), (["B": 0.7, "C": 0.3], false), (["C": 0.9, "A": 0.1], nil)]
+        as [([String: Double], Bool?)]
+    {
+        for model in [HoloModels.main, spare] {
+            SimulatedServer.tokens = [model: p]
+            let pool = ModelPool(HoloModels.hosted, limit: 10)
+            let answer = await UserAsk.understood("that one is fine by me", question: "Send this email?", client: client, pool: pool)
+            check(answer == expected, "\(p) from \(model): \(String(describing: answer))")
+        }
+    }
+    SimulatedServer.tokens = [:]
+    let nobody = await UserAsk.understood("fine by me", question: "Send?", client: client, pool: ModelPool(HoloModels.hosted, limit: 10))
+    check(nobody == nil, "no model answers: no yes")
 }
 
 /// Everything goes to the H server that took the key, whatever earlier versions saved. When Europe fails, the US answers; when the US fails, Hover says so.

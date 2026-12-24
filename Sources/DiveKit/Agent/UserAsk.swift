@@ -14,9 +14,6 @@ import Foundation
         public let french: Bool
         /// What it would do; nil when nobody could tell.
         public let effect: ActionGate.Effect?
-
-        /// The same question, with something else to say below it.
-        public func noting(_ detail: String) -> Self { .init(text: text, detail: detail, point: point, french: french, effect: effect) }
     }
     enum Answer: Equatable, Sendable {
         case yes, no
@@ -110,6 +107,20 @@ import Foundation
 
     /// "Hover, yes": said to Hover, whoever else is in the room.
     static func names(_ words: String) -> Bool { words.range(of: name, options: [.regularExpression, .caseInsensitive]) != nil }
+
+    /// What words that are no plain yes or no answer to `question`, as Holo reads them. Nil: something else, not sure, or no model answers.
+    static func understood(_ words: String, question: String, client: HoloClient, pool: ModelPool) async -> Bool? {
+        let prompt =
+            "An assistant that operates the user's Mac shows this question and waits: “\(question)”"
+            + "\nThe user's words, as speech recognition wrote them: “\(words)”"
+            + "\nWhat do they answer?"
+            + "\nA: yes, do exactly that."
+            + "\nB: no, do not do it."
+            + "\nC: anything else: a change (“yes, but to Paul”), a condition, a question, a doubt, another request, or words that do not answer."
+        guard let p = try? await Decide.choose(prompt, among: ["A", "B", "C"], client: client, pool: pool).p else { return nil }
+        if p["A", default: 0] >= 0.9 { return true }
+        return p["B", default: 0] >= 0.5 ? false : nil
+    }
 
     /// Hands-free, whether a yes heard in the room answers `question`. A yes to a risky action needs more certainty than small talk, whatever
     /// that threshold is. No answer from any model is no yes.

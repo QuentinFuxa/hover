@@ -32,12 +32,20 @@ public enum Decide {
 
     /// The same from the first model of the pool that answers.
     static func yes(_ question: String, client: HoloClient, pool: ModelPool) async throws -> Verdict {
+        try await first(of: pool) { try await yes(question, client: client, model: $0) }
+    }
+
+    static func choose(_ question: String, among letters: [String], client: HoloClient, pool: ModelPool) async throws -> Choice {
+        try await first(of: pool) { try await choose(question, among: letters, client: client, model: $0) }
+    }
+
+    private static func first<T>(of pool: ModelPool, _ call: (String) async throws -> T) async throws -> T {
         var tried: Set<String> = [], failure: Error = DecideError.noAnswer
         while let model = pool.pick(excluding: tried, preferred: Decide.model) {
             try Task.checkCancellation()
             tried.insert(model)
             pool.noteCall(model)
-            do { return try await yes(question, client: client, model: model) } catch { failure = error }
+            do { return try await call(model) } catch { failure = error }
         }
         throw failure
     }
