@@ -34,7 +34,12 @@ public final class ScreenText: @unchecked Sendable, Equatable {
     }
 
     /// Text already read, for the tests.
-    init(lines: [String]) { read = lines.map { Line(text: $0, box: .zero) } }
+    init(_ lines: [Line]) { read = Self.inRows(lines).flatMap { $0 } }
+
+    /// The same, one line below the other.
+    convenience init(lines: [String]) {
+        self.init(lines.enumerated().map { Line(text: $1, box: CGRect(x: 0, y: $0 * 20, width: 100, height: 10)) })
+    }
 
     public static func == (a: ScreenText, b: ScreenText) -> Bool { a === b }
 
@@ -49,13 +54,9 @@ public final class ScreenText: @unchecked Sendable, Equatable {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
         guard let jpeg = lock.withLock({ jpeg }) else { return ready ?? [] }
-        return await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let lines = Self.place(jpeg) ?? []
-                self.finish(lines)
-                continuation.resume(returning: lines)
-            }
-        }
+        let lines = await ClickGuard.aside { Self.place(jpeg) ?? [] }
+        finish(lines)
+        return lines
     }
 
     /// The lines if they come within `limit` of the first call, else none.
@@ -76,6 +77,24 @@ public final class ScreenText: @unchecked Sendable, Equatable {
         lock.withLock { if read == nil { read = lines; jpeg = nil } }
     }
 
+    /// Reading order: the lines at the same height, left to right, then those below.
+    private static func inRows(_ lines: [Line]) -> [[Line]] {
+        var rows: [[Line]] = []
+        for line in lines.sorted(by: { $0.box.midY < $1.box.midY }) {
+            if let first = rows.last?.first, line.box.midY - first.box.midY <= max(first.box.height, line.box.height) / 2 {
+                rows[rows.count - 1].append(line)
+            } else {
+                rows.append([line])
+            }
+        }
+        return rows.map { $0.sorted { $0.box.minX < $1.box.minX } }
+    }
+
+    /// The text of these lines, a table row by row: `Name | Amount / Lumen Print | €615.00`.
+    static func rows(_ lines: [Line]) -> String {
+        inRows(lines).map { $0.map(\.text).joined(separator: " | ") }.joined(separator: " / ")
+    }
+
     /// The text lines of a screenshot, top to bottom.
     public static func read(_ jpeg: Data) -> [String]? { place(jpeg)?.map(\.text) }
 
@@ -92,7 +111,6 @@ public final class ScreenText: @unchecked Sendable, Equatable {
             let b = o.boundingBox
             return Line(text: s, box: CGRect(x: b.minX * 1000, y: (1 - b.maxY) * 1000, width: b.width * 1000, height: b.height * 1000))
         }
-        // Reading order: rows top to bottom (within ~1% of the height), then left to right.
-        return found.sorted { abs($0.box.midY - $1.box.midY) > 10 ? $0.box.midY < $1.box.midY : $0.box.minX < $1.box.minX }
+        return inRows(found).flatMap { $0 }
     }
 }

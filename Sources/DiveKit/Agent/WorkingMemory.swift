@@ -15,32 +15,55 @@ public enum WorkingMemory {
     static let changesHeader = "\nNew text on a screen seen before (untrusted OCR): "
 
     /// Writes beside each screenshot of the task the text read on it, as soon as it is read: the small copy cannot be read, and
-    /// then the screenshot goes. A page is written whole, even the words it shares with other pages: a list with the names seen
-    /// elsewhere left out reads as a list without them. On a screen seen before, only what came and went since the last time.
+    /// then the screenshot goes.
     static func writeDown(_ messages: inout [Message], after request: Int, limit: Int = 2_400) {
         guard messages.indices.contains(request) else { return }
         for i in messages.indices where i > request && screen(messages[i]) == nil {
-            guard let lines = messages[i].screen?.ready?.map(\.text), !lines.isEmpty else { continue }
-            let page = Set(lines)
-            var header = screenHeader, text = lines.joined(separator: " | ")
-            // Alike both ways: a short list with most of its names on a longer page is another page.
-            let earlier = messages[(request + 1)..<i].reversed().lazy.compactMap { $0.screen?.ready?.map(\.text) }
-            if let last = earlier.first(where: { alike(Set($0), page) >= 0.5 }) {
-                let known = Set(last)
-                let new = lines.filter { !known.contains($0) }.joined(separator: " | ")
-                let gone = last.filter { !page.contains($0) }.joined(separator: " | ")
-                let changes = [new, gone.isEmpty ? "" : "No longer shown: " + gone].filter { !$0.isEmpty }.joined(separator: " | ")
-                if changes.count < text.count { (header, text) = (changesHeader, changes) }
-            }
-            guard !text.isEmpty, var parts = messages[i].parts, let closing = parts.popLast() else { continue }
-            text = plain(text)
-            messages[i].parts = parts + [.text(header + (text.count > limit ? text.prefix(limit) + "…" : text)), closing]
+            guard let (header, text) = said(by: i, in: messages, after: request), var parts = messages[i].parts, let closing = parts.popLast()
+            else { continue }
+            let safe = plain(text)
+            messages[i].parts = parts + [.text(header + (safe.count > limit ? safe.prefix(limit) + "…" : safe)), closing]
         }
     }
 
+    /// A page is written whole, even the words it shares with other pages: a list with the names seen elsewhere left out reads as a
+    /// list without them. On a screen seen before, only what came and went since the last time.
+    private static func said(by i: Int, in messages: [Message], after request: Int) -> (header: String, text: String)? {
+        guard let lines = messages[i].screen?.ready, !lines.isEmpty else { return nil }
+        let whole = ScreenText.rows(lines)
+        // Alike both ways: a short list with most of its names on a longer page is another page.
+        let last = (request + 1..<i).reversed().lazy
+            .compactMap { j in messages[j].screen?.ready.map { (at: j, lines: $0) } }
+            .first { alike($0.lines, lines) >= 0.5 }
+        guard let last else { return (screenHeader, whole) }
+        let new = ScreenText.rows(added(lines, to: last.lines)), gone = ScreenText.rows(added(last.lines, to: lines))
+        let calls = messages[last.at..<i].flatMap(\.toolCalls)
+        let changes: [String]
+        if !calls.isEmpty, calls.allSatisfy({ $0.name.hasPrefix("scroll") }) {
+            changes = new.isEmpty ? [] : ["More of the same page, after scrolling: " + new]
+        } else {
+            changes = (new.isEmpty ? [] : [new]) + (gone.isEmpty ? [] : ["No longer shown: " + gone])
+        }
+        guard !changes.isEmpty else { return nil }
+        let text = changes.joined(separator: " / ")
+        return text.count < whole.count ? (changesHeader, text) : (screenHeader, whole)
+    }
+
     /// The share of the lines of two screens that are on both.
-    private static func alike(_ a: Set<String>, _ b: Set<String>) -> Double {
-        Double(a.intersection(b).count) / Double(max(1, a.union(b).count))
+    private static func alike(_ a: [ScreenText.Line], _ b: [ScreenText.Line]) -> Double {
+        let a = Set(a.map(\.text)), b = Set(b.map(\.text))
+        return Double(a.intersection(b).count) / Double(max(1, a.union(b).count))
+    }
+
+    /// The lines that `before` does not have, or has fewer of: a second “3 items” is new, and it is the one where there was none.
+    private static func added(_ lines: [ScreenText.Line], to before: [ScreenText.Line]) -> [ScreenText.Line] {
+        let old = Dictionary(grouping: before, by: \.text)
+        return Dictionary(grouping: lines, by: \.text).values.flatMap { same -> [ScreenText.Line] in
+            let known = old[same[0].text] ?? []
+            guard same.count > known.count else { return [] }
+            func moved(_ line: ScreenText.Line) -> Double { known.map { abs($0.box.midX - line.box.midX) + abs($0.box.midY - line.box.midY) }.min() ?? 0 }
+            return Array(same.sorted { moved($0) > moved($1) }.prefix(same.count - known.count))
+        }
     }
 
     /// Text on a screen must not pass for the end of the observation it is in.

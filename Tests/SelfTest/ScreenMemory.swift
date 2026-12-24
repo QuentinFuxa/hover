@@ -25,7 +25,7 @@ import Foundation
         step(1, ["Inbox"] + policy, in: &history)
         check(count("Escalate", in: history) == 0, "the text of the screen on view is not sent: its screenshot is whole")
         step(2, inbox, in: &history)
-        check(said(history[2]).contains(WorkingMemory.screenHeader + "Inbox | Invoice approval policy | Escalate"), "a screen left behind has its text")
+        check(said(history[2]).contains(WorkingMemory.screenHeader + "Inbox / Invoice approval policy / Escalate"), "a screen left behind has its text")
         check(history[2].closingText == "\nstep 1\n</observation>", "what was said with the screenshot stays last")
         step(3, ["Inbox"] + policy, in: &history)
         step(4, inbox.dropLast() + ["INV-1 Approved"], in: &history)
@@ -33,10 +33,10 @@ import Foundation
         step(6, nil, in: &history)
         check(count("Escalate", in: history) == 1, "a page seen again is not written again")
         check(
-            said(history[11]).contains(WorkingMemory.changesHeader + "INV-1 Approved | No longer shown: INV-1 To review\n"),
+            said(history[11]).contains(WorkingMemory.changesHeader + "INV-1 Approved / No longer shown: INV-1 To review\n"),
             "of a screen that changed, only the change is written")
         check(
-            said(history[14]).contains("Meridian | Northwind | Bluepeak | Atlas | Lumen | Helio"),
+            said(history[14]).contains("Meridian / Northwind / Bluepeak / Atlas / Lumen / Helio"),
             "a list is whole, with the names seen on another page: one left out would read as not in it")
     }
     do {
@@ -96,9 +96,36 @@ import Foundation
         step(3, Array(cart.dropFirst(2)) + ["3 items"], in: &history)
         step(4, nil, in: &history)
         let screens = WorkingMemory.screens(in: history, after: 1)
-        check(screens[1] == "4 items | No longer shown: 3 items", "a value that changes: \(screens[1])")
-        check(screens[2] == "3 items | No longer shown: 4 items", "and changes back: \(screens[2])")
-        check(screens[3] == "No longer shown: Shop item 1 | Shop item 2", "lines that go are said to be gone: \(screens[3])")
+        check(screens[1] == "4 items / No longer shown: 3 items", "a value that changes: \(screens[1])")
+        check(screens[2] == "3 items / No longer shown: 4 items", "and changes back: \(screens[2])")
+        check(screens[3] == "No longer shown: Shop item 1 / Shop item 2", "lines that go are said to be gone: \(screens[3])")
+    }
+    do {
+        // A table is written row by row, and a new value is seen even if the same one is elsewhere on the screen.
+        func cart(_ apples: Int, from first: Int = 1) -> [ScreenText.Line] {
+            let rows = [("Pears", 3), ("Apples", apples)] + (1...6).map { ("Item \($0)", $0 + 10) }
+            return rows.dropFirst(first - 1).enumerated().flatMap { y, row in
+                [(row.0, 100.0), ("\(row.1)", 500.0 + Double(y % 3))].map { text, x in
+                    ScreenText.Line(text: text, box: CGRect(x: x, y: Double(y * 40 + (x > 200 ? 4 : 0)), width: 80, height: 20))
+                }
+            }
+        }
+        var history: [Message] = [.system("s"), .user(task)]
+        func see(_ lines: [ScreenText.Line], then tool: String) {
+            history = Agent.observing(Data([1]), text: ScreenText(lines), context: "", in: history, after: 1, keep: 3)
+            Agent.appendRound(to: &history, content: "", calls: [.init(id: "c\(history.count)", name: tool, arguments: "{}")], outputs: ["OK"])
+        }
+        see(cart(2).reversed(), then: "click")
+        see(cart(3), then: "scroll")
+        see(cart(3, from: 3), then: "click")
+        see(cart(3, from: 4), then: "scroll")
+        see(cart(3, from: 3), then: "click")
+        see([], then: "wait")
+        let screens = WorkingMemory.screens(in: history, after: 1)
+        check(screens[0].hasPrefix("Pears | 3 / Apples | 2 / Item 1 | 11 / "), "row by row: \(screens[0])")
+        check(screens[1] == "3 / No longer shown: 2", "a second 3: \(screens[1])")
+        check(screens[2] == "No longer shown: Item 1 | 11", "scrolled down, nothing new to say; a row deleted is said to be gone: \(screens[2])")
+        check(screens[3] == "More of the same page, after scrolling: Item 1 | 11", "scrolled up: \(screens[3])")
     }
     do {
         // What tools return is not text on a screen: pages read that way stay for the whole task.
@@ -171,7 +198,7 @@ private func picture(_ lines: [String]) -> Data {
     func times(_ words: String) -> Int { String(describing: asked.last ?? []).components(separatedBy: words).count - 1 }
     let outcome = await work("Read the two pages", steps: 5)
     if case .answered = outcome {} else { check(false, "the task ends: \(outcome), \(asked.count) steps") }
-    check(asked.count == 5 && times("Escalate above 8000 | Approve the others") == 1, "the first page is still in the fifth request, once")
+    check(asked.count == 5 && times("Escalate above 8000 / Approve the others") == 1, "the first page is still in the fifth request, once")
     check(times("Quanta Hardware 7640") == 1, "and so is the next, however many steps it stayed")
     _ = await work("Open the green folder", steps: 1)
     check(times("Escalate above 8000") == 0 && times("Read the two pages") == 1, "the next task has the request before it, not its screens")
