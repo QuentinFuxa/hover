@@ -84,8 +84,8 @@ When Hover does nothing about a sentence, it says why:
 
 | The check | What Hover shows | To have it done |
 | --- | --- | --- |
-| Confident that it was for someone else (under 0.1) | “Not for me, I think” in the orb, without the words | Say it again: Hover asks |
-| Not sure (0.1 to `addressedThreshold`) | “Are you talking to me?” with the words | Say “yes”, say it again, or click |
+| Confident that it was for someone else (under 0.2) | “Not for me, I think” in the orb, without the words | Say it again: Hover asks |
+| Not sure (0.2 to `addressedThreshold`) | “Are you talking to me?” with the words | Say “yes”, say it again, or click |
 | No answer from the model | “I couldn’t check that this was for me” with the words | Say “yes”, say it again, or click |
 
 A “yes” counts for 12 seconds, whoever says it, and the same words again for 30. Risky actions still ask first.

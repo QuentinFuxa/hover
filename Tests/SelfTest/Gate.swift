@@ -124,7 +124,8 @@ import Foundation
 // Words that may not have been for Hover: it says why it does nothing, and asks when it is not sure.
 @MainActor private func doubtChecks() {
     check(
-        Doubt.reason(0.02) == .elsewhere && Doubt.reason(0.1) == .unsure && Doubt.reason(0.39) == .unsure, "a clear no is not worth a question")
+        Doubt.reason(0.02) == .elsewhere && Doubt.reason(0.19) == .elsewhere && Doubt.reason(0.2) == .unsure && Doubt.reason(0.39) == .unsure,
+        "a clear no is not worth a question")
 
     func asked(_ reason: LeftAlone.Reason = .unsure, _ words: String = "open the second one") -> Doubt {
         var doubt = Doubt()

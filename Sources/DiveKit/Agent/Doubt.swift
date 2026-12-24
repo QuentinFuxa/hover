@@ -25,8 +25,9 @@ public struct LeftAlone: Equatable, Sendable {
 @MainActor public struct Doubt {
     enum Answer: Equatable { case take(String), leave }
 
-    /// Under this probability, the words were for someone else, and a question would only disturb.
-    public nonisolated static let floor = 0.1
+    /// Under this probability, the words were for someone else, and a question would only disturb. On the sentences of
+    /// bench/addressed, no request of 124 is under it, and 9 of 110 said to others get a question (29 with 0.1).
+    public nonisolated static let floor = 0.2
     /// How long a yes answers the question (s): about as long as it stays on screen. Later, it is more likely talk in the room.
     static let answerWindow: TimeInterval = 12
     static let repeatWindow: TimeInterval = 30
