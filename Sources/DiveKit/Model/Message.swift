@@ -28,6 +28,8 @@ public struct Message: Sendable, Equatable {
     public var toolCalls: [HoloClient.ToolCall] = []
     /// What the model thought before this assistant turn, sent back so that it can build on it.
     public var reasoning = ""
+    /// The text of an observation's screenshot, as read on this Mac. Not sent: `WorkingMemory.writeDown` writes what is new in it.
+    var screen: ScreenText?
     /// The call a tool message answers.
     public var toolCallID: String?
 
@@ -76,6 +78,17 @@ public struct Message: Sendable, Equatable {
             p[p.count - 1] = .text(newValue)
             parts = p
         }
+    }
+
+    /// The characters sent, screenshots aside.
+    var length: Int {
+        let text: Int =
+            switch content {
+            case .text(let s): s.count
+            case .none: 0
+            case .parts(let parts): parts.reduce(0) { if case .text(let s) = $1 { $0 + s.count } else { $0 } }
+            }
+        return text + reasoning.count + toolCalls.reduce(0) { $0 + $1.name.count + $1.arguments.count }
     }
 
     public var json: [String: Any] {

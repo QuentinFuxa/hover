@@ -1,17 +1,29 @@
 import Foundation
 
 /// What context compaction leaves behind. `WorkingMemory.boundHistory` drops whole rounds of a task and
-/// `Agent.compact` whole requests of a session; with `historyRecord` on, one line per dropped tool call or
-/// request takes their place, so Holo still knows what it did and what it answered. Built from the dropped
-/// messages only, with no model call. A record changes only when something is dropped, which already
+/// `Agent.compact` whole requests of a session; with `historyRecord` on, one line per dropped tool call,
+/// screen or request takes their place, so Holo still knows what it did, what it read and what it answered. Built from the
+/// dropped messages only, with no model call. A record changes only when something is dropped, which already
 /// invalidates the server's prompt cache from that point.
 enum HistoryRecord {
     static let stepsHeader = "Steps already taken in this task, no longer shown (oldest first). Do not redo a step marked ok:"
     static let requestsHeader = "Earlier requests in this session, no longer shown (oldest first):"
     static let omitted = "- (older entries omitted)"
+    private static let screenEntry = "- screen (untrusted OCR): "
 
-    /// One message for the steps in `dropped`, merged with a steps record among them.
-    static func steps(replacing dropped: ArraySlice<Message>, limit: Int = 3_000) -> Message? {
+    /// The text of the screens in a steps record, oldest first.
+    static func screens(_ m: Message) -> [String] {
+        (entries(m, header: stepsHeader) ?? []).filter { $0.hasPrefix(screenEntry) }.map { String($0.dropFirst(screenEntry.count)) }
+    }
+
+    static func withoutScreens(_ m: Message) -> Message {
+        guard !screens(m).isEmpty, let text = m.text else { return m }
+        return .user(text.split(separator: "\n").filter { !$0.hasPrefix(screenEntry) }.joined(separator: "\n"))
+    }
+
+    /// One message for the steps in `dropped`, merged with a steps record among them. The calls take up to `limit` characters,
+    /// the text of the screens up to `screens`.
+    static func steps(replacing dropped: ArraySlice<Message>, limit: Int = 3_000, screens: Int = 12_000) -> Message? {
         var outputs = [String: String]()
         for m in dropped where m.role == .tool {
             if let id = m.toolCallID { outputs[id] = m.text ?? "" }
@@ -19,11 +31,15 @@ enum HistoryRecord {
         var lines = [String]()
         for m in dropped {
             if let earlier = entries(m, header: stepsHeader) { lines += earlier; continue }
+            if let text = WorkingMemory.screen(m) { lines.append(screenEntry + text) }
             guard m.role == .assistant else { continue }
             for call in m.toolCalls {
                 lines.append("- " + describe(call.name, arguments: call.arguments) + " · " + (outputs[call.id].map(outcome) ?? "no result"))
             }
         }
+        let read = lines.indices.filter { lines[$0].hasPrefix(screenEntry) }
+        let texts = WorkingMemory.fit(read.map { String(lines[$0].dropFirst(screenEntry.count)) }, limit: screens)
+        for (i, text) in zip(read, texts) { lines[i] = screenEntry + text }
         return message(stepsHeader, lines, limit: limit)
     }
 
@@ -59,13 +75,15 @@ enum HistoryRecord {
         return text.split(separator: "\n").dropFirst().map(String.init).filter { $0 != omitted }
     }
 
-    /// Over `limit` the oldest entries go first, and the record says so.
+    /// Over `limit` the oldest entries go first, and the record says so. The text of the screens has its own limit.
     private static func message(_ header: String, _ lines: [String], limit: Int) -> Message? {
         guard !lines.isEmpty else { return nil }
-        var kept = lines[...]
-        let size = { kept.reduce(header.count, { $0 + $1.count + 1 }) + (kept.count < lines.count ? omitted.count + 1 : 0) }
-        while kept.count > 1, size() > limit { kept = kept.dropFirst() }
-        let body = (kept.count < lines.count ? [omitted] : []) + kept
+        let counted = lines.indices.filter { !lines[$0].hasPrefix(screenEntry) }
+        var gone = 0
+        var size = counted.reduce(header.count) { $0 + lines[$1].count + 1 }
+        while gone < counted.count - 1, size + (gone > 0 ? omitted.count + 1 : 0) > limit { size -= lines[counted[gone]].count + 1; gone += 1 }
+        let dropped = Set(counted.prefix(gone))
+        let body = (gone > 0 ? [omitted] : []) + lines.indices.filter { !dropped.contains($0) }.map { lines[$0] }
         return .user(([header] + body).joined(separator: "\n"))
     }
 

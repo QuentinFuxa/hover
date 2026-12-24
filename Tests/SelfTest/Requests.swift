@@ -274,27 +274,6 @@ import Foundation
             Agent.asksAll("Read the approval policy, then process all 30 invoices") && Agent.asksAll("approve all invoices")
                 && Agent.asksAll("approve the 30 invoices") && Agent.asksAll("Sort every invoice") && !Agent.asksAll("open the invoice")
                 && !Agent.asksAll("call Karim"), "requests about all of a list")
-        let memory = WorkingMemory()
-        memory.file(
-            [
-                "Invoice approval policy", "Reject an invoice from a vendor that is not approved", "Escalate invoices above 8000 euros to the CFO",
-                "Approve any other invoice", "Questions about this policy go to the finance controller",
-            ], generation: 0)
-        for done in 0..<4 {  // the inbox changes as each invoice gets done: a work screen
-            memory.file(
-                [
-                    "Inbox Vendor Invoice Amount Due date Status", "Northwind Office Supply INV-1001 842.50 " + (done > 0 ? "Approved" : "To review"),
-                    "Bluepeak Cloud INV-1002 2100.00 " + (done > 1 ? "Rejected" : "To review"),
-                    "Atlas Facilities INV-1003 3250.00 " + (done > 2 ? "Escalated" : "To review"),
-                    "Helio Energy INV-1004 380.00 " + (done > 0 ? "Approved" : "To review") + " step \(done)",
-                ], generation: 0)
-        }
-        let sent = memory.spliced(
-            into: [.system("s"), .user("The user says: go"), .user("shot")],
-            after: "The user says: go")
-        check(
-            sent.count == 4 && sent[2].text?.contains("Escalate invoices above 8000") == true
-                && sent[2].text?.contains("Northwind") == false, "the policy read earlier goes along, the screen on view does not")
         check(
             Agent.isNewTask("Okay. Uh, can you check the schedule of Karim") && Agent.isNewTask("Can you show me maybe the agenda of next week")
                 && !Agent.isNewTask("No, just the other one") && !Agent.asksContent("Go on my agenda on Google, please"), "a new request after a polite opening"

@@ -131,7 +131,7 @@ to reset a preference. See [Preferences.swift](Sources/DiveKit/Preferences.swift
 | `reuseTabs -bool NO` | on | Go to a tab that is already open for an address instead of opening it again |
 | `orderedArguments -bool NO` | on | Send tool arguments in a random order at each launch, as before: some can then not be given |
 | `taskEvidence -bool NO` | on | Disable task reminders, enhanced tool guidance and local foreground edit and outcome checks |
-| `historyRecord -bool NO` | on | Where long tasks and sessions drop old steps or requests from Holo's context, leave one line per dropped tool call (its words and result) or request (its words and answer), and keep a background request's result in the session; measured with `bench/general/run.mjs --long` (6 long tasks: 5 passed with it, none without) |
+| `historyRecord -bool NO` | on | Where long tasks and sessions drop old steps or requests from Holo's context, leave one line per dropped tool call (its words and result), screen (its text) or request (its words and answer), and keep a background request's result in the session; measured with `bench/general/run.mjs --long` (6 long tasks: 5 passed with it, none without) |
 | `makesTools -bool YES` | off | Let Holo write its own JavaScript tools, run in a sandbox, and read pages and addresses directly (also in the menu of Hover's menu bar icon, Tools Hover Made) |
 | `background -bool YES` | off | Work in the app in front without your pointer or screen (also in the Hover menu) |
 | `addressedCheck -bool NO` | on | Hands-free: act only on sentences Holo judges said to Hover |
