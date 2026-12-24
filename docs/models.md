@@ -2,8 +2,14 @@
 
 [Hover](../README.md) · [Benchmarks](development.md#benchmark) · [Speech options](speech.md)
 
-Hover uses Holo 4 27B from the [H Models API](https://platform.hcompany.ai/settings/api-keys), on its own endpoint
-(`holo4-27b-hover`). The shared `holo4-27b`, then `holo4-35b-a3b`, take over at the rate limit and when an answer is slow to start.
+Hover runs on Holo 4, H's model for operating a computer, through the [H Models API](https://platform.hcompany.ai/settings/api-keys).
+There is nothing to choose. When a model is at its rate limit, refuses a request or is slow to start answering, Hover asks the next one:
+
+| Order | Model | What it is |
+| --- | --- | --- |
+| 1 | `holo4-27b-hover` | Holo 4 27B, served for Hover |
+| 2 | `holo4-27b` | The same model, on the endpoint open to every H Models user |
+| 3 | `holo4-35b-a3b` | Another size of Holo 4. It reads the screen less well, so it never writes the answer to a question asked during a task |
 
 ## Your own server
 

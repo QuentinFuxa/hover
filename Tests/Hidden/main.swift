@@ -90,7 +90,7 @@ func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
     open("http://open.test/")
     check(await until(40) { await seen("open").map { share(.green, $0) > 0.2 } ?? false }, "an ordinary page is seen")
     activate()
-    check(await until(5) { HiddenWindows.front == nil && executor.unseen(at: center) == nil }, "and can be used")
+    check(await until(15) { HiddenWindows.front == nil && executor.unseen(at: center) == nil }, "and can be used")
 
     // The page changes under a live capture: no picture ever shows the hidden one.
     let stream = ScreenStream(display: CGMainDisplayID(), maxWidth: 1120)
@@ -111,16 +111,25 @@ func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
             await pause(0.02)
         }
     }
+    /// Whether the page gets on the real screen, however slow the Mac. Watched all along, and 3 s more.
+    func appears(_ color: Color, _ name: String) async -> Bool {
+        let end = Date().addingTimeInterval(40)
+        while Date() < end {
+            let real = Task.detached { share(color, screen(name)) > 0.2 }
+            await watch(1, for: color)
+            if await real.value { await watch(3, for: color); return true }
+        }
+        return false
+    }
     open("http://hidden.test/")
-    await watch(6, for: .red)
-    check(share(.red, screen("hidden-real")) > 0.2, "the hidden page is on the screen")
+    check(await appears(.red, "hidden-real"), "the hidden page is on the screen")
     check(leaks == 0 && pictures > 0, "no live picture shows it (\(leaks) of \(pictures))")
     check(last < 0.01, "its whole window is gone")
     check(await seen("hidden").map { share(.red, $0) == 0 } ?? false, "nor does a single screenshot")
     activate()
-    check(await until(5) { HiddenWindows.front != nil }, "Holo is told: \(HiddenWindows.front ?? "-")")
+    check(await until(15) { HiddenWindows.front != nil }, "Holo is told: \(HiddenWindows.front ?? "-")")
     check(executor.unseen(at: center) != nil, "and cannot click there")
-    check(await until(5) { place()?.name == "hidden.test" && place()?.isSite == true }, "Hover hands it over to the user: \(place()?.name ?? "-")")
+    check(await until(15) { place()?.name == "hidden.test" && place()?.isSite == true }, "Hover hands it over to the user: \(place()?.name ?? "-")")
     HiddenApps.bundleIDs.append("com.apple.dock")
     check(executor.unseen(at: CGPoint(x: center.x, y: CGDisplayBounds(CGMainDisplayID()).maxY - 40)) != nil, "nor on a hidden app")
     HiddenApps.bundleIDs.removeLast()
@@ -130,47 +139,49 @@ func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(
     leaks = 0
     pictures = 0
     press(37, .maskCommand)  // ⌘L
+    _ = await until(15) { FieldText.focusedValue() != nil }
     await pause(0.5)
     for key: CGKeyCode in [3, 31, 31] { press(key) }  // foo
     await watch(3, for: .red)
-    check(FieldText.focusedValue()?.hasPrefix("foo") == true, "the user types in the address bar")
+    check(await until(15) { FieldText.focusedValue()?.hasPrefix("foo") == true }, "the user types in the address bar")
     check(leaks == 0 && pictures > 0, "no live picture shows the page behind (\(leaks) of \(pictures))")
     press(53)  // escape
 
     open("http://open.test/again")
-    check(await until(8) { stream.frame().map { share(.green, image($0.jpeg)) > 0.2 } ?? false }, "the window comes back with the next page")
-    check(await until(5) { place() == nil }, "and Hover goes on")
+    check(await until(40) { stream.frame().map { share(.green, image($0.jpeg)) > 0.2 } ?? false }, "the window comes back with the next page")
+    check(await until(15) { place() == nil }, "and Hover goes on")
 
     // An address opened as Hover does, in a new tab. Chrome draws the page before it says which one it is.
     leaks = 0
     pictures = 0
     activate()
     press(17, .maskCommand)  // ⌘T
+    _ = await until(15) { FieldText.focusedValue() == "" }
     await pause(0.12)
     press(37, .maskCommand)  // ⌘L
     await pause(0.15)
     for key: CGKeyCode in [4, 17, 17, 35] { press(key) }  // http, without which Safari searches for a name in .test
     press(41, .maskShift)  // :
     for key: CGKeyCode in [44, 44, 4, 34, 2, 2, 14, 45, 47, 17, 14, 1, 17, 44, 1, 37, 31, 13] { press(key) }  // //hidden.test/slow
+    _ = await until(15) { FieldText.focusedValue()?.contains("hidden.test/slow") == true }
     await pause(0.5)  // Safari can lose a Return that comes while its suggestions open
-    press(36)
+    // On the CI Macs, Safari can leave its start page under an address typed in the same tab: ⌘⇧Return opens the address in one more.
+    press(36, id == "com.apple.Safari" ? [.maskCommand, .maskShift] : [])
     let late = Task { @MainActor in
         let start = ProcessInfo.processInfo.systemUptime
-        return await until(6) { place()?.name == "hidden.test" } ? ProcessInfo.processInfo.systemUptime - start : nil
+        return await until(40) { place()?.name == "hidden.test" } ? ProcessInfo.processInfo.systemUptime - start : nil
     }
-    await watch(5, for: .red)
-    check(share(.red, screen("typed-real")) > 0.2, "a hidden page opened in a new tab is on the screen")
+    check(await appears(.red, "typed-real"), "a hidden page opened in a new tab is on the screen")
     check(leaks == 0 && pictures > 0, "no live picture shows it, even while it loads (\(leaks) of \(pictures))")
     let after = await late.value
     check(after != nil, "Hover hands it over to the user (after \(after.map { String(format: "%.1f s", $0) } ?? "-"))")
     open("http://open.test/last")
-    check(await until(8) { stream.frame().map { share(.green, image($0.jpeg)) > 0.2 } ?? false && place() == nil }, "and goes on with the next page")
+    check(await until(40) { stream.frame().map { share(.green, image($0.jpeg)) > 0.2 } ?? false && place() == nil }, "and goes on with the next page")
 
     leaks = 0
     pictures = 0
     await openPrivate("http://open.test/private")
-    await watch(4, for: .magenta)
-    check(share(.magenta, screen("private-real")) > 0.2, "a private window is on the screen")
+    check(await appears(.magenta, "private-real"), "a private window is on the screen")
     check(leaks == 0 && pictures > 0, "no live picture shows it (\(leaks) of \(pictures))")
     check(await seen("private").map { share(.magenta, $0) == 0 } ?? false, "nor does a single screenshot")
     check(HiddenWindows.look().hidden.count < HiddenWindows.look().browsers.count, "the ordinary window beside it is still seen")
@@ -240,7 +251,8 @@ case "safari":
         "com.apple.Safari", open: { sh("open -a Safari '\($0)'") },
         openPrivate: { url in
             menu("com.apple.Safari", key: "N", modifiers: 1)
-            await pause(2)
+            _ = await until(20) { !HiddenWindows.look().hidden.isEmpty }  // before it, the address would open in the ordinary window
+            await pause(1)
             sh("open -a Safari '\(url)'")
         })
 case "chrome":

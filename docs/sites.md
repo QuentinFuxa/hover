@@ -3,8 +3,8 @@
 [Hover](../README.md) · [User guide](usage.md) · [Developer guide](development.md)
 
 Hover works from the screen, so it can be used on any site or app. This page lists the ones it was
-[tried on](#tested) and the ones that have [code of their own](#tailored). It comes from the code, the benches,
-the commits and the pull requests as of 23 December 2026: a try that nobody wrote down is missing.
+[tried on](#tested) and the ones that have [code of their own](#tailored). It comes from the code, the benches
+and notes kept during development, as of 23 December 2026: a try that nobody wrote down is missing.
 A site listed here was tried on the tasks shown, no more.
 
 ## Tested
@@ -13,21 +13,21 @@ A site listed here was tried on the tasks shown, no more.
 
 | Site or app | What was tried | Result |
 | --- | --- | --- |
-| Piskel | Draw a character, then change it | Worked, 14 s then 6 s ([#78](https://github.com/hcompai/hover/pull/78)) |
-| EPEX SPOT and Google Sheets | Copy a day of electricity prices into a new sheet | Worked in 50 s. The hours were missing; that fix was not run again in full ([#81](https://github.com/hcompai/hover/pull/81)) |
-| Nord Pool | Copy a price table | Worked ([#81](https://github.com/hcompai/hover/pull/81)) |
-| ENTSO-E | Copy a price table for another date | Works by changing the address. Typing in the site's date field fails ([#81](https://github.com/hcompai/hover/pull/81)) |
-| Finder | Select three files out of five | Worked ([#42](https://github.com/hcompai/hover/pull/42)) |
-| Miro | Align three sticky notes, and two other tasks | Partial: the notes are selected, then the wrong alignment is picked ([#42](https://github.com/hcompai/hover/pull/42)). Two other tasks were right but reported as unconfirmed; fixed since ([#43](https://github.com/hcompai/hover/pull/43)) |
-| TextEdit | Write a text | The text was right but reported as unconfirmed; fixed since ([#43](https://github.com/hcompai/hover/pull/43)) |
+| Piskel | Draw a character, then change it | Worked, 14 s then 6 s |
+| EPEX SPOT and Google Sheets | Copy a day of electricity prices into a new sheet | Worked in 50 s. The hours were missing; that fix was not run again in full |
+| Nord Pool | Copy a price table | Worked |
+| ENTSO-E | Copy a price table for another date | Works by changing the address. Typing in the site's date field fails |
+| Finder | Select three files out of five | Worked |
+| Miro | Align three sticky notes, and two other tasks | Partial: the notes are selected, then the wrong alignment is picked. Two other tasks were right but reported as unconfirmed; fixed since |
+| TextEdit | Write a text | The text was right but reported as unconfirmed; fixed since |
 | Excalidraw | Draw a diagram, replace the text of a box | Replacing the text looped; fixed since |
 | Google Calendar | Read a schedule, create an event, pick a day in the small month | Wrong days, wrong hours and an unwanted event were seen. Each has a fix, not confirmed on the real site |
-| YouTube | Go to a time in a video | Failed three times; the fix is not confirmed on a real video ([#65](https://github.com/hcompai/hover/pull/65)) |
-| Google Docs | Write in a document | Every write was refused on 22 December; the fix has self-tests only ([#28](https://github.com/hcompai/hover/pull/28)) |
-| Spotify | Type in the search bar | Was refused; the fix has self-tests only ([#28](https://github.com/hcompai/hover/pull/28)) |
+| YouTube | Go to a time in a video | Failed three times; the fix is not confirmed on a real video |
+| Google Docs | Write in a document | Every write was refused on 22 December; the fix has self-tests only |
+| Spotify | Type in the search bar | Was refused; the fix has self-tests only |
 | Granola and Notes | Copy a summary into a note | Said it had pasted without doing so; rules added since |
 | Discord | Unmute someone | Clicked the switch again and again; a guard was added since |
-| 2048, Minesweeper, Snake | Play | Played. Small changes and repeated clicks were misread; fixes replayed on recordings only ([#33](https://github.com/hcompai/hover/pull/33), [#34](https://github.com/hcompai/hover/pull/34), [#35](https://github.com/hcompai/hover/pull/35)) |
+| 2048, Minesweeper, Snake | Play | Played. Small changes and repeated clicks were misread; fixes replayed on recordings only |
 
 ### With a copy of the agent loop in headless Chrome, on the real site
 
@@ -99,7 +99,7 @@ The other tools (`click`, `write`, `scroll`, `zoom`, `copy_part`…) are the sam
 | Chrome and other Chromium browsers | Asks for access to the page; refuses background mode | [AXTarget.swift](../Sources/DiveKit/Input/AXTarget.swift), [Background.swift](../Sources/DiveKit/Agent/Background.swift) |
 | Safari, Firefox | Reads the address bar to know which site to hide | [HiddenWindows.swift](../Sources/DiveKit/Screen/HiddenWindows.swift) |
 | Terminals, code editors, Notes, TextEdit, iWork, Word, PowerPoint, OneNote, LibreOffice, Notion, Obsidian, Bear, Craft, Overleaf, Confluence, Mail, Outlook, Spark, Superhuman | Return starts a new line. Elsewhere, and in their chats and comments, Shift+Return does, so that a message is not sent too early | [LineBreak.swift](../Sources/DiveKit/Input/LineBreak.swift) |
-| 13 password manager app IDs, 35 password, bank, tax and health sites | Never shown to Holo, so Hover cannot be used on them | [HiddenApps.swift](../Sources/DiveKit/Screen/HiddenApps.swift), [HiddenSites.swift](../Sources/DiveKit/Screen/HiddenSites.swift) |
+| 13 password manager app IDs, 69 password, bank, tax and health record sites | Never shown to Holo, so Hover cannot be used on them | [HiddenApps.swift](../Sources/DiveKit/Screen/HiddenApps.swift), [HiddenSites.swift](../Sources/DiveKit/Screen/HiddenSites.swift) |
 
 ### Rules by kind of site
 
@@ -116,9 +116,7 @@ These came from problems seen on one site but apply to all of the same kind:
 
 ### Tried but not in Hover
 
-- **Chess** on chess.com and Lichess, with Stockfish: tried live against a chess.com bot, not merged
-  ([#36](https://github.com/hcompai/hover/pull/36)).
-- **Mac controls** (media keys, brightness, System Settings, Maps directions, Shortcuts): tried in the app, not merged
-  ([#71](https://github.com/hcompai/hover/pull/71)).
+- **Chess** on chess.com and Lichess, with Stockfish: tried live against a chess.com bot, not merged.
+- **Mac controls** (media keys, brightness, System Settings, Maps directions, Shortcuts): tried in the app, not merged.
 
 When you try a new site or add code for one, add a line here with the task and the result.

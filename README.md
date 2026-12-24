@@ -18,7 +18,6 @@ Hover uses Holo models to answer questions about your screen, click and type.</p
 You need an **Apple Silicon Mac running macOS 14 or later** and an [H account](https://platform.hcompany.ai) with access to H Models.
 
 1. **Install Hover.** Open [Hover.dmg](https://github.com/hcompai/hover/releases/latest/download/Hover.dmg) and drag Hover into Applications.
-   Coming from HoloPrime? [Quit and delete it first](docs/usage.md#first-launch).
 2. **Grant access.** Allow Accessibility, Screen Recording and Microphone during setup. Reopen the app when prompted.
 3. **Connect your H account.** Choose **Sign in with H** in **Account** and continue with Google in your browser. Hover saves a dedicated key on your Mac. To use an existing key, choose **Advanced**.
 4. **Choose how Hover hears you.** Connect ElevenLabs to talk in any of 15 languages, or download the voice model (483 MB, free, no account) to keep your audio on your Mac.
@@ -75,21 +74,14 @@ Setup offers [a voice model on your Mac](docs/speech.md#on-this-mac), which keep
 
 ## Reference
 
-[Build and test](docs/development.md) · [Sites and apps tested](docs/sites.md) · [Speech options](docs/speech.md) · [Benchmarks](docs/development.md#benchmark) · [Model comparisons](docs/models.md)
+[Build and test](docs/development.md) · [Sites and apps tested](docs/sites.md) · [Speech options](docs/speech.md) · [Benchmarks](docs/development.md#benchmark) · [Models and your own server](docs/models.md)
 
 <details>
 <summary>Models and advanced settings</summary>
 
-Hover uses Holo 4 27B on its own endpoint. The shared Holo 4 27B, then Holo 4 35B-A3B, take over at the rate limit and when an answer is slow to start.
-See the [benchmark guide](docs/development.md#benchmark) for setup and examples.
-
-## Models
-
-| Model | Where | Requests |
-|---|---|---|
-| Holo4 27B Hover, Holo4 27B, Holo4 35B-A3B | H Models API | Supports `thinking` and required tool calls |
-
-See [models and endpoints](docs/models.md) to use your own server.
+Hover runs on Holo 4, H's model for operating a computer, through the H Models API. There is nothing to choose: when the model
+is busy or slow to answer, Hover switches to another version of Holo 4 by itself.
+See [models and endpoints](docs/models.md) for the exact models or to use your own server.
 
 ## Configuration
 
@@ -99,10 +91,10 @@ to reset a preference. See [Preferences.swift](Sources/DiveKit/Preferences.swift
 | `defaults write io.holodive.agent …` | Default | Purpose |
 |---|---|---|
 | `baseURL URL` | H Models API | OpenAI-compatible server (or `HOLO_BASE_URL=` in `.env.holo`); a self-hosted one gets one model, no per-minute limit, no race |
-| `model NAME` | `holo4-27b-hover` | Holo model |
-| `endpoints -dict ID URL …` | see Models | A model's server, e.g. `my-model http://127.0.0.1:8000/v1` (or `HOLO_ENDPOINTS=id=url,…` in `.env.holo`); a self-hosted one gets one model, no per-minute limit, no race |
+| `model NAME` | `holo4-27b-hover` | The Holo 4 model asked first, or the name of a model on your own server |
+| `endpoints -dict ID URL …` | none | A model's server, e.g. `my-model http://127.0.0.1:8000/v1` (or `HOLO_ENDPOINTS=id=url,…` in `.env.holo`); a self-hosted one gets one model, no per-minute limit, no race |
 | `toolChoice auto\|required` | per server | Override the tool choice |
-| `fallbackModel NAME` | `holo4-27b` | Used while `model` is rate limited |
+| `fallbackModel NAME` | `holo4-27b` | The Holo 4 model asked next, when `model` is at its rate limit or slow to answer |
 | `thinking off\|auto\|task\|on` | `task` | Reasoning before a step. `task`: every step but the first, so the first action stays fast; a request to click something (“click Save”) reasons from the first. `auto`: only after a step that failed or changed nothing. With `auto` and `off`, a report that a check cannot confirm ends the task instead of going back to Holo |
 | `speculate -bool YES` | off | Hands-free: start the model call at a pause, before the end of your turn. Faster when the pause was the end; otherwise the call is dropped, and it counts against the per-minute limit |
 | `speechLocale en-GB` | `en-US` | The regional voice that reads English replies |
@@ -129,7 +121,7 @@ to reset a preference. See [Preferences.swift](Sources/DiveKit/Preferences.swift
 | `chromePages role\|enhanced\|off` | `role` | How Chrome is asked to show its pages to Accessibility: its basic mode, or screen reader mode (slower, can upset window managers) if fields in pages are not found |
 | `hybridControls -bool NO` | on | Bind foreground clicks to native controls and validate them again before dispatch |
 | `reuseTabs -bool NO` | on | Go to a tab that is already open for an address instead of opening it again |
-| `orderedArguments -bool NO` | on | Send tool arguments in a random order at each launch, as before: some can then not be given |
+| `orderedArguments -bool NO` | on | Send tool arguments in a fixed order. Off: a random order at each launch, with which some arguments cannot be given |
 | `taskEvidence -bool NO` | on | Disable task reminders, enhanced tool guidance and local foreground edit and outcome checks |
 | `historyRecord -bool NO` | on | Where long tasks and sessions drop old steps or requests from Holo's context, leave one line per dropped tool call (its words and result), screen (its text) or request (its words and answer), and keep a background request's result in the session; measured with `bench/general/run.mjs --long` (6 long tasks: 5 passed with it, none without) |
 | `makesTools -bool YES` | off | Let Holo write its own JavaScript tools, run in a sandbox, and read pages and addresses directly (also in the menu of Hover's menu bar icon, Tools Hover Made) |
