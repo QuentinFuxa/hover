@@ -1124,7 +1124,6 @@ import ImageIO
         speechFrom = nil
         speculations = 0
         speechRevision &+= 1
-        let revision = speechRevision
         log?.event("heard", ["text": text])
         if LocalIntent.isStop(text) {
             sorting.drop()
@@ -1151,16 +1150,7 @@ import ImageIO
         if LocalIntent.forgets(text) {
             abortSpeculation()
             // Said to someone else in the room, it must not erase anything.
-            if let verdict = addressed(text, saidAt: from, gen: gen) {
-                Task { @MainActor [weak self] in
-                    let heard = await verdict.value
-                    guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
-                    if let reason = heard { self.leaveAlone(text, reason); return }
-                    self.forgetConversation(asked: text)
-                }
-            } else {
-                forgetConversation(asked: text)
-            }
+            ifForHover(text, saidAt: from, gen: gen) { $0.forgetConversation(asked: text) }
             return
         }
         if !noAnswer,
@@ -1182,16 +1172,7 @@ import ImageIO
         {
             abortSpeculation()
             turnEnd = now
-            if let verdict = addressed(text, saidAt: from, gen: gen) {
-                Task { @MainActor [weak self] in
-                    let heard = await verdict.value
-                    guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
-                    if let reason = heard { self.leaveAlone(text, reason); return }
-                    self.instant(command, text: text, gen: gen)
-                }
-            } else {
-                instant(command, text: text, gen: gen)
-            }
+            ifForHover(text, saidAt: from, gen: gen) { $0.instant(command, text: text, gen: gen) }
             return
         }
         if let gate, gate.open == nil {
@@ -1210,29 +1191,32 @@ import ImageIO
                 sort(text, by: verdict, gen: gen, spoken: true, handsFree: handsFree, saidAt: from)
                 return
             }
-            if let verdict = addressed(text, saidAt: from, gen: gen) {
-                let active = current
-                executor.holdForVoice(true)
-                Task { @MainActor [weak self] in
-                    let heard = await verdict.value
-                    guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
-                    self.executor.holdForVoice(false)
-                    if let reason = heard { self.leaveAlone(text, reason); return }
-                    guard self.busy, self.current == active else { return }
-                    if backgroundOrder {
-                        self.beginTurn(text, spoken: spoken, gen: gen, after: nil)
-                    } else {
-                        self.steer(text, saidAt: from)
-                    }
+            let active = current
+            ifForHover(text, saidAt: from, gen: gen, holding: true) {
+                guard $0.busy, $0.current == active else { return }
+                if backgroundOrder {
+                    $0.beginTurn(text, spoken: spoken, gen: gen, after: nil)
+                } else {
+                    $0.steer(text, saidAt: from)
                 }
-            } else if backgroundOrder {
-                beginTurn(text, spoken: spoken, gen: gen, after: nil)
-            } else {
-                steer(text, saidAt: from)
             }
             return
         }
         beginTurn(text, spoken: spoken, gen: gen, after: addressed(text, saidAt: from, gen: gen), saidAt: from)
+    }
+
+    /// Acts on words once they are known to be for Hover, unless the user has spoken again meanwhile. `holding`: the task under way waits
+    /// for the verdict.
+    private func ifForHover(_ text: String, saidAt: TimeInterval, gen: Int, holding: Bool = false, then act: @escaping @MainActor (Agent) -> Void) {
+        guard let verdict = addressed(text, saidAt: saidAt, gen: gen) else { return act(self) }
+        let revision = speechRevision
+        if holding { executor.holdForVoice(true) }
+        Task { @MainActor [weak self] in
+            let left = await verdict.value
+            guard let self, self.isCurrent(gen), self.speechRevision == revision else { return }
+            if holding { self.executor.holdForVoice(false) }
+            if let left { self.leaveAlone(text, left) } else { act(self) }
+        }
     }
 
     private func beginTurn(_ text: String, spoken: String, gen: Int, after verdict: Task<LeftAlone.Reason?, Never>?, saidAt: TimeInterval? = nil) {
