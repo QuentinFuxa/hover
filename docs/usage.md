@@ -21,9 +21,6 @@
 5. Choose **Start talking** and say what you need. ⌃H stops listening. While the voice model still downloads, the button
    is **Open Hover**: type with ⌃⌘H until Hover says that you can talk.
 
-Hover was called HoloPrime. To move to a version named Hover, quit HoloPrime, delete it from Applications and open Hover:
-settings, Vault keys and saved notes carry over. If macOS asks for the permissions again, grant them to Hover.
-
 Return to **Hover → Settings…** with **⌘,** to review permissions, keys and shortcuts.
 From any app, click Hover’s arrow at the right of the menu bar to open the **Vault** or **Settings**, type or talk.
 If the orb asks you to sign in, click it to open **Vault**.
@@ -38,7 +35,6 @@ If the orb asks you to sign in, click it to open **Vault**.
   waits. If no answer comes, Hover stops and asks you to try again in a moment.
 - Keys are in `~/Library/Application Support/io.holodive.agent/vault.sealed`, encrypted for this Mac. Only your macOS
   user can read the file.
-  Hover no longer uses Keychain: sign in once more after updating from 0.1.4 or earlier.
   To enter a key yourself, choose **Advanced**, paste the key and click **Save**.
 - If your organization restricts key creation or H cannot determine which organization to use,
   choose **Advanced** and use a key from the right organization.
@@ -279,8 +275,8 @@ Unconfirmed writes, unreadable switch changes and spatial actions with no observ
 can also trigger the final check.
 A verifier can only classify evidence. It has no desktop controls. A missing verdict or a changed
 frame withholds confirmation. An action whose conditions are not confirmed is not executed. Holo can look
-again, take another step or report the blocker. The task stops after four unconfirmed checks in a row, or
-eight on a screen that keeps changing. This adds inference time and uses the configured Holo service.
+again, take another step or report the blocker. The task stops once the conditions have been contradicted five times or
+left unclear ten times (four in all with `thinking` set to `auto` or `off`), or after eight checks on a screen that keeps changing. This adds inference time and uses the configured Holo service.
 Local shortcuts and direct questions without actions keep their existing paths.
 
 The model derives task-specific decisions from the request and visible evidence. Repeated work

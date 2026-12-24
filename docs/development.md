@@ -1,6 +1,6 @@
 # Developing Hover
 
-[Hover](../README.md) · [Regression tests](#regression-tests) · [Benchmarks](#benchmark) · [Model comparisons](models.md)
+[Hover](../README.md) · [Regression tests](#regression-tests) · [Benchmarks](#benchmark) · [Models](models.md)
 
 ## Build from source
 
@@ -214,7 +214,7 @@ after the other, with no language set, and prints the word accuracy per language
 
 One short Holo call sorts the words (`Interjection`). The work loop waits for the verdict before each action and before
 it ends. The answer to a question comes from a separate call that repeats the task's last request with a fresh screenshot
-and can only use the `answer` tool. It runs on the selected model, never on the 35B-A3B fallback,
+and can only use the `answer` tool. It runs on the selected model, never on `holo4-35b-a3b`,
 which misread the prices of the bench's shop page every time. In doubt, the words are a correction. The drawing is `docs/images/conversation-lane.svg`.
 
 ## Latency
@@ -248,8 +248,8 @@ screen content and server load.
 - **Light context.** Earlier screenshots stay in context at 480 px: three full frames took 927 ms to a decision,
   the current frame plus two small ones 590 ms, as fast as one frame.
 - **Warm connection.** A ping every 20 s while Hover is in use; a cold connection cost 0.7–2 s.
-- **Three Holo 4 models.** Calls go to `holo4-27b-hover`, then `holo4-27b`, then `holo4-35b-a3b` when the ones before
-  have no budget left (each has its own 30 requests a minute on tier_1): 90 requests a minute instead of 30.
+- **Several models.** Each [Holo 4 model](models.md) has its own rate limit. When one has no room left in the minute,
+  the call goes to the next.
 - **Racing slow calls.** If no token comes back after a normal delay, the same request also starts on another
   model and the first to answer wins (p90 per call 1.4 s, worst 1.9 s, where single calls spiked to 2–4 s).
 - **Live screen.** During a session the display is captured continuously (ScreenCaptureKit, 30 fps): an
@@ -259,7 +259,7 @@ screen content and server load.
 ### Time to first action
 
 `hover-bench` makes the app's exact first call (prompt, tools, screenshot) on a test screen, paced
-under the tier_1 limit (30 requests per minute per model). Task: "Turn on dark mode" on a System
+for a key limited to 30 requests per minute per model. Task: "Turn on dark mode" on a System
 Settings screenshot, 6 runs each, every click on target.
 
 | Model | Screenshot | Time to the first action (median) |
