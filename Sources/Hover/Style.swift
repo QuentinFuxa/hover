@@ -12,6 +12,8 @@ enum H {
     }
     static let ink = hex(0x0A0A0A)
     static let graphite = hex(0x1F1F1E)
+    /// The orb and everything that comes out of it.
+    static let body = hex(0x131312)
     static let steel = hex(0x8A8A8A)
     static let limestone = hex(0xE6E5E2)
     static let paper = NSColor.white
@@ -40,7 +42,6 @@ enum H {
         }
         static let edgeWidth: CGFloat = 5.2 * scale
         static let bodyWidth: CGFloat = 2.6 * scale
-        static let pressMs = 320.0
     }
 
     /// cubic-bezier(.23, 1, .32, 1): the house ease for every transition.
