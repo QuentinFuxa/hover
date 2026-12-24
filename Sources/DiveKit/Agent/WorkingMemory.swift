@@ -64,7 +64,7 @@ public final class WorkingMemory: @unchecked Sendable {
         Task.detached(priority: .utility) { [weak self] in
             var next: (Data, Int)? = (jpeg, job)
             while let (image, gen) = next, let self {
-                let placed = Self.place(image) ?? [], lines = placed.map(\.text)
+                let placed = await ClickGuard.aside { Self.place(image) ?? [] }, lines = placed.map(\.text)
                 self.lock.withLock { self.page = (image, placed) }
                 self.file(lines, generation: gen)
                 next = self.lock.withLock {
@@ -197,7 +197,7 @@ public final class WorkingMemory: @unchecked Sendable {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
         if let page = lock.withLock({ page }), page.jpeg == jpeg { return page.lines }
-        let lines = await Task.detached(priority: .userInitiated) { Self.place(jpeg) ?? [] }.value
+        let lines = await ClickGuard.aside { Self.place(jpeg) ?? [] }
         lock.withLock { page = (jpeg, lines) }
         return lines
     }
