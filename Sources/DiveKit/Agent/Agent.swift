@@ -481,7 +481,7 @@ import ImageIO
         log?.event("forgotten", [:])
         messages = Array(messages.prefix(1))
         conversation = UUID().uuidString
-        steerLog = ""; screenTexts = []
+        corrections = []; screenTexts = []
         requestText = nil; lastTask = nil; endedAt = nil
         Phrases.follow(asked)
         let reply = Phrases.shown(Self.forgotten)
@@ -1562,7 +1562,7 @@ import ImageIO
         let pid = observationPID
         let start = ProcessInfo.processInfo.systemUptime
         let screens = WorkingMemory.screens(in: messages, after: WorkingMemory.start(of: taskMessage, in: messages))
-        let references = WorkingMemory.fit(screens, limit: 9_000 - screens.count).joined(separator: "\n")
+        let references = WorkingMemory.ends(screens, limit: 9_000).map { screens[$0] }.joined(separator: "\n")
         let current = await pictureToCheck(frame, kind)
         let check = OutcomeVerifier.Check(
             kind: kind, request: request, correction: steerLog,
@@ -1742,7 +1742,7 @@ import ImageIO
         }
 
         guard !Task.isCancelled, isCurrent(gen) else { return .aborted }
-        steerLog = ""
+        corrections = []
         guardrail.begin()
         madeTools = settings.makesTools ? ToolBox.tools : []
         (newTool, pageElements, siteAnswers) = (nil, [], [:])
@@ -3807,7 +3807,8 @@ import ImageIO
     }
 
     /// What the user said during the current task, so the tools follow it.
-    private var steerLog = ""
+    private var corrections: [String] = []
+    private var steerLog: String { corrections.map { " " + $0 }.joined() }
 
     private func takeSteering(_ run: inout TaskRun) -> String {
         run.progress = TaskEvidence()
@@ -3817,7 +3818,7 @@ import ImageIO
             replyPolicy.follow(words)
         }
         let said = steering.joined(separator: " / ")
-        steerLog += " " + said
+        corrections.append(said)
         if !LookOnly.asks(said) { run.looksOnly = false }
         read(run.request)
         if HoloTools.wantsTable(said) { givesAddress = true }
@@ -3842,7 +3843,7 @@ import ImageIO
         let bundle = executor.background == nil ? NSWorkspace.shared.frontmostApplication?.bundleIdentifier : executor.background?.bundleID
         let note = AppPreferences().note(for: bundle)
         let thought = WorkingMemory.reasoning(history, of: taskMessage)
-        return AppPreferences.applying(to: WorkingMemory.corrected(thought, by: steerLog), preference: note)
+        return AppPreferences.applying(to: WorkingMemory.corrected(thought, by: corrections), preference: note)
     }
 
     private func screenText(_ jpeg: Data) -> ScreenText {

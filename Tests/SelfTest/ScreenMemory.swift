@@ -32,22 +32,25 @@ import Foundation
         step(5, ["Approved vendors", "Meridian"] + vendors, in: &history)
         step(6, nil, in: &history)
         check(count("Escalate", in: history) == 1, "a page seen again is not written again")
-        check(said(history[11]).contains(WorkingMemory.changesHeader + "INV-1 Approved\n"), "of a screen that changed, only the change is written")
+        check(
+            said(history[11]).contains(WorkingMemory.changesHeader + "INV-1 Approved | No longer shown: INV-1 To review\n"),
+            "of a screen that changed, only the change is written")
         check(
             said(history[14]).contains("Meridian | Northwind | Bluepeak | Atlas | Lumen | Helio"),
             "a list is whole, with the names seen on another page: one left out would read as not in it")
     }
     do {
         // A long task with a new page at every step: what was read first is still there, and nothing grows without end.
+        let policy = policy + (1...30).map { "Clause \($0) of the policy, with its details" }
         var history: [Message] = [.system("s"), .user(task)]
         var largest = 0
         step(0, policy, in: &history)
         for i in 1...120 {
             step(i, (0..<40).map { "Supplier \(i) line \($0) amount \(i * 100 + $0)" }, in: &history)
-            largest = max(largest, history[2...].reduce(0) { $0 + $1.length })
+            largest = max(largest, said(Array(history[2...])).count)
         }
         check(policy.allSatisfy { count($0, in: history) == 1 }, "the policy read at the first step is whole after 120 steps")
-        check(said(history).contains("Supplier 60 line 0 "), "the pages in the middle leave something too")
+        check((104...119).allSatisfy { said(history).contains("Supplier \($0) line 39 ") }, "and so are the last ones")
         check(largest < 80_000, "the history stays bounded (\(largest) characters)")
         let record = history[2].text ?? ""
         check(record.hasPrefix(HistoryRecord.stepsHeader) && record.contains("- click “Invoice 80” · ok"), "the calls are still listed")
@@ -85,12 +88,34 @@ import Foundation
         check(count("secret", in: history) == 0 && history.allSatisfy { $0.screen == nil }, "the next task does not start with them")
         check(count("- click “Invoice 1” · ok", in: history) == 1, "but still knows what was done")
     }
-    check(WorkingMemory.fit(["abc", String(repeating: "x", count: 100), "de"], limit: 25).map(\.count) == [3, 20, 2], "only the long text is cut")
-    check(WorkingMemory.fit(["abc", "de"], limit: 5) == ["abc", "de"] && WorkingMemory.fit([], limit: 5).isEmpty, "what fits is left alone")
+    do {
+        // The last thing said of a screen is how it is.
+        var history: [Message] = [.system("s"), .user(task)]
+        let cart = (1...9).map { "Shop item \($0)" }
+        for (i, total) in ["3 items", "4 items", "3 items"].enumerated() { step(i, cart + [total], in: &history) }
+        step(3, Array(cart.dropFirst(2)) + ["3 items"], in: &history)
+        step(4, nil, in: &history)
+        let screens = WorkingMemory.screens(in: history, after: 1)
+        check(screens[1] == "4 items | No longer shown: 3 items", "a value that changes: \(screens[1])")
+        check(screens[2] == "3 items | No longer shown: 4 items", "and changes back: \(screens[2])")
+        check(screens[3] == "No longer shown: Shop item 1 | Shop item 2", "lines that go are said to be gone: \(screens[3])")
+    }
+    do {
+        // What tools return is not text on a screen: pages read that way stay for the whole task.
+        var history: [Message] = [.system("s"), .user(task)]
+        for i in 1...20 {
+            step(i, ["page \(i)"], in: &history)
+            history[history.count - 1] = .tool("t\(i)", String(repeating: "x", count: 11_000))
+        }
+        check(!said(history).contains(HistoryRecord.stepsHeader) && history.filter { $0.role == .tool }.count == 20, "long results drop no step")
+    }
+    let texts = ["rules", "page one", "page two", "page three", "end"]
+    check(WorkingMemory.ends(texts, limit: 22) == [0, 3, 4], "over the limit: the first texts and the last, whole")
+    check(WorkingMemory.ends(texts, limit: 100) == [0, 1, 2, 3, 4] && WorkingMemory.ends([], limit: 5).isEmpty, "what fits is left alone")
     let shown = [Message.user(task), Agent.observation(Data(), context: "now")]
-    let corrected = WorkingMemory.corrected(shown, by: " only the top row")
-    check(corrected.last?.closingText == "\nnow\nUser corrections in order: only the top row\n</observation>", "corrections go with every step")
-    check(WorkingMemory.corrected(shown, by: "") == shown, "none, nothing added")
+    let corrected = WorkingMemory.corrected(shown, by: ["the blue one", "only the top row"])
+    check(corrected.last?.closingText == "\nnow\nUser corrections in order:\nthe blue one\nonly the top row\n</observation>", "corrections go with every step")
+    check(WorkingMemory.corrected(shown, by: []) == shown, "none, nothing added")
 }
 
 private func picture(_ lines: [String]) -> Data {
@@ -112,6 +137,11 @@ private func picture(_ lines: [String]) -> Data {
     check(a.map(\.text) == ["Escalate above 8000", "Approve the others"] && a == b, "a screenshot is read once, top to bottom: \(a.map(\.text))")
     let quick = await text.lines()
     check(quick == a && text.ready == a, "and given at once afterwards")
+    ScreenText.readers.isSuspended = true
+    let late = ScreenText(policy)
+    let some = await late.lines(), all = await late.whole()
+    ScreenText.readers.isSuspended = false
+    check(some.isEmpty && all == a, "a step goes on without a read that hangs, a check does it again")
 
     // The agent's own loop: the page read at the first step is in what Holo gets later in the task, and not in the next task.
     func frame(_ jpeg: Data) -> Frame { Frame(jpeg: jpeg, pixelSize: .zero, bounds: CGRect(x: 0, y: 0, width: 1000, height: 1000), displayID: 0) }

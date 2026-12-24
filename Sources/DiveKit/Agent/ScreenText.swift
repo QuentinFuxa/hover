@@ -15,7 +15,7 @@ public final class ScreenText: @unchecked Sendable, Equatable {
     nonisolated(unsafe) static var limit: TimeInterval = 0.3
 
     /// Not Swift's own threads: a read that hangs would hold one of the few the app has.
-    private static let readers: OperationQueue = {
+    static let readers: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "hover.screentext"
         queue.maxConcurrentOperationCount = 2
@@ -25,10 +25,11 @@ public final class ScreenText: @unchecked Sendable, Equatable {
 
     private let lock = NSLock()
     private var read: [Line]?
-    private var waiting: [CheckedContinuation<[Line], Never>] = []
+    private var jpeg: Data?  // until it is read
     private var deadline: TimeInterval?
 
     public init(_ jpeg: Data) {
+        self.jpeg = jpeg
         Self.readers.addOperation { self.finish(Self.place(jpeg) ?? []) }
     }
 
@@ -40,14 +41,20 @@ public final class ScreenText: @unchecked Sendable, Equatable {
     /// The lines from top to bottom, nil while they are being read.
     var ready: [Line]? { lock.withLock { read } }
 
-    /// The lines, however long the read takes.
+    /// The lines, however long the read takes. The checks before an action need them: a read that is late, behind others or
+    /// hanging, is done again on its own.
     func whole() async -> [Line] {
-        await withCheckedContinuation { continuation in
-            let lines: [Line]? = lock.withLock {
-                if read == nil { waiting.append(continuation) }
-                return read
+        let start = ProcessInfo.processInfo.systemUptime
+        while ready == nil, !Task.isCancelled, ProcessInfo.processInfo.systemUptime - start < 1 {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        guard let jpeg = lock.withLock({ jpeg }) else { return ready ?? [] }
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let lines = Self.place(jpeg) ?? []
+                self.finish(lines)
+                continuation.resume(returning: lines)
             }
-            if let lines { continuation.resume(returning: lines) }
         }
     }
 
@@ -66,12 +73,7 @@ public final class ScreenText: @unchecked Sendable, Equatable {
     }
 
     private func finish(_ lines: [Line]) {
-        let waited = lock.withLock {
-            read = lines
-            defer { waiting = [] }
-            return waiting
-        }
-        for continuation in waited { continuation.resume(returning: lines) }
+        lock.withLock { if read == nil { read = lines; jpeg = nil } }
     }
 
     /// The text lines of a screenshot, top to bottom.

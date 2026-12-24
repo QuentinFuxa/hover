@@ -16,20 +16,25 @@ public enum WorkingMemory {
 
     /// Writes beside each screenshot of the task the text read on it, as soon as it is read: the small copy cannot be read, and
     /// then the screenshot goes. A page is written whole, even the words it shares with other pages: a list with the names seen
-    /// elsewhere left out reads as a list without them. On a screen seen before, only what changed is written.
+    /// elsewhere left out reads as a list without them. On a screen seen before, only what came and went since the last time.
     static func writeDown(_ messages: inout [Message], after request: Int, limit: Int = 2_400) {
         guard messages.indices.contains(request) else { return }
         for i in messages.indices where i > request && screen(messages[i]) == nil {
             guard let lines = messages[i].screen?.ready?.map(\.text), !lines.isEmpty else { continue }
             let page = Set(lines)
-            let seen = messages[(request + 1)..<i].compactMap { $0.screen?.ready.map { Set($0.map(\.text)) } }.max { alike($0, page) < alike($1, page) }
+            var header = screenHeader, text = lines.joined(separator: " | ")
             // Alike both ways: a short list with most of its names on a longer page is another page.
-            let again = seen.flatMap { alike($0, page) >= 0.5 ? $0 : nil }
-            let new = again.map { known in lines.filter { !known.contains($0) } } ?? lines
-            guard !new.isEmpty, var parts = messages[i].parts, let closing = parts.popLast() else { continue }
-            let text = plain(new.joined(separator: " | "))
-            let cut = text.count > limit ? text.prefix(limit) + "…" : text
-            messages[i].parts = parts + [.text((again == nil ? screenHeader : changesHeader) + cut), closing]
+            let earlier = messages[(request + 1)..<i].reversed().lazy.compactMap { $0.screen?.ready?.map(\.text) }
+            if let last = earlier.first(where: { alike(Set($0), page) >= 0.5 }) {
+                let known = Set(last)
+                let new = lines.filter { !known.contains($0) }.joined(separator: " | ")
+                let gone = last.filter { !page.contains($0) }.joined(separator: " | ")
+                let changes = [new, gone.isEmpty ? "" : "No longer shown: " + gone].filter { !$0.isEmpty }.joined(separator: " | ")
+                if changes.count < text.count { (header, text) = (changesHeader, changes) }
+            }
+            guard !text.isEmpty, var parts = messages[i].parts, let closing = parts.popLast() else { continue }
+            text = plain(text)
+            messages[i].parts = parts + [.text(header + (text.count > limit ? text.prefix(limit) + "…" : text)), closing]
         }
     }
 
@@ -68,26 +73,31 @@ public enum WorkingMemory {
         }
     }
 
-    /// Texts in at most `limit` characters: the longest are cut, all at the same length. A short rule read at the start of a task
-    /// stays whole whatever came after it.
-    static func fit(_ texts: [String], limit: Int) -> [String] {
-        var left = limit, rest = texts.count, cap = Int.max
-        for size in texts.map(\.count).sorted() {
-            if size > left / rest { cap = left / rest; break }
-            left -= size; rest -= 1
+    /// The texts to keep in `limit` characters, each one whole: the first ones, where a task reads its rules, up to half of it,
+    /// then the most recent.
+    static func ends(_ texts: [String], limit: Int) -> [Int] {
+        var left = limit
+        let first = texts.indices.prefix { i in
+            guard left - texts[i].count >= limit / 2 else { return false }
+            left -= texts[i].count
+            return true
         }
-        return texts.map { $0.count > cap ? String($0.prefix(max(0, cap - 1))) + "…" : $0 }
+        let last = texts.indices.dropFirst(first.count).reversed().prefix { i in
+            left -= texts[i].count
+            return left >= 0
+        }
+        return first + last.reversed()
     }
 
     /// Drop complete observation/tool rounds in chunks. Never split a call from its result.
-    /// Above `limit` rounds, or `size` characters, the older half goes. With `record`, one message right after the request lists
+    /// Above `limit` rounds, or `size` characters of text read on screens, the older half goes. With `record`, one message right after the request lists
     /// the dropped calls, their results and the text of the screens.
     public static func boundHistory(
-        _ messages: inout [Message], after requestIndex: Int, limit: Int = rounds, size: Int = 60_000, record: Bool = records
+        _ messages: inout [Message], after requestIndex: Int, limit: Int = rounds, size: Int = 40_000, record: Bool = records
     ) {
         guard messages.indices.contains(requestIndex) else { return }
         let rounds = messages.indices.filter { $0 > requestIndex && messages[$0].role == .user && messages[$0].parts != nil }
-        let long = rounds.count >= 10 && messages[(requestIndex + 1)...].reduce(0) { $0 + $1.length } > size
+        let long = rounds.count >= 10 && rounds.reduce(0) { $0 + (screen(messages[$1])?.count ?? 0) } > size
         guard rounds.count > limit || long, let first = rounds.suffix(min(limit, rounds.count) / 2).first else { return }
         let note = record ? HistoryRecord.steps(replacing: messages[(requestIndex + 1)..<first]) : nil
         messages.removeSubrange((requestIndex + 1)..<first)
@@ -107,11 +117,11 @@ public enum WorkingMemory {
     }
 
     /// What the user added during the task, in the observation that goes out: the step it was said at may be dropped.
-    static func corrected(_ messages: [Message], by corrections: String) -> [Message] {
+    static func corrected(_ messages: [Message], by corrections: [String]) -> [Message] {
         let end = "\n</observation>"
         guard !corrections.isEmpty, let last = messages.indices.last, let text = messages[last].closingText, text.hasSuffix(end) else { return messages }
         var out = messages
-        out[last].closingText = String(text.dropLast(end.count)) + "\nUser corrections in order:" + corrections.suffix(1500) + end
+        out[last].closingText = String(text.dropLast(end.count)) + "\nUser corrections in order:" + corrections.map { "\n" + $0 }.joined().suffix(1500) + end
         return out
     }
 }

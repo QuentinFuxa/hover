@@ -80,17 +80,6 @@ public struct Message: Sendable, Equatable {
         }
     }
 
-    /// The characters sent, screenshots aside.
-    var length: Int {
-        let text: Int =
-            switch content {
-            case .text(let s): s.count
-            case .none: 0
-            case .parts(let parts): parts.reduce(0) { if case .text(let s) = $1 { $0 + s.count } else { $0 } }
-            }
-        return text + reasoning.count + toolCalls.reduce(0) { $0 + $1.name.count + $1.arguments.count }
-    }
-
     public var json: [String: Any] {
         var out: [String: Any] = ["role": role.rawValue]
         switch content {

@@ -38,8 +38,8 @@ enum HistoryRecord {
             }
         }
         let read = lines.indices.filter { lines[$0].hasPrefix(screenEntry) }
-        let texts = WorkingMemory.fit(read.map { String(lines[$0].dropFirst(screenEntry.count)) }, limit: screens)
-        for (i, text) in zip(read, texts) { lines[i] = screenEntry + text }
+        let kept = Set(WorkingMemory.ends(read.map { lines[$0] }, limit: screens).map { read[$0] })
+        lines = lines.indices.filter { kept.contains($0) || !lines[$0].hasPrefix(screenEntry) }.map { lines[$0] }
         return message(stepsHeader, lines, limit: limit)
     }
 

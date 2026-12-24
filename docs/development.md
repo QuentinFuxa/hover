@@ -248,10 +248,10 @@ screen content and server load.
 - **Light context.** Earlier screenshots stay in context at 480 px: three full frames took 927 ms to a decision,
   the current frame plus two small ones 590 ms, as fast as one frame.
 - **One memory for long tasks.** The history is the only one, and it gets lighter with age (`WorkingMemory.swift`). The text of
-  each earlier screenshot, read on this Mac, is written beside it: whole for a new page, only what changed for a screen seen
-  before. It stays when the screenshot goes. Past 40 steps (or 60,000 characters) the older half becomes one line per
-  action and per screen. If the screens' text is then over 12,000 characters, the longest are cut first, so a
-  short rule read at the start stays whole.
+  each earlier screenshot, read on this Mac, is written beside it: whole for a new page, only what came and went for a
+  screen seen before. It stays when the screenshot goes. Past 40 steps (or 40,000 characters of screen text) the older
+  half becomes one line per action and per screen. Up to 12,000 characters of screen text stay there: the first pages,
+  where the rules of a task are read, and the most recent ones.
 - **Warm connection.** A ping every 20 s while Hover is in use; a cold connection cost 0.7–2 s.
 - **Three Holo 4 models.** Calls go to `holo4-27b-hover`, then `holo4-27b`, then `holo4-35b-a3b` when the ones before
   have no budget left (each has its own 30 requests a minute on tier_1): 90 requests a minute instead of 30.
