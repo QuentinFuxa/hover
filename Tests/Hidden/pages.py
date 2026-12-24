@@ -1,4 +1,7 @@
-"""One page per colour: green on open.test, red on hidden.test (its title keeps changing), magenta under /private."""
+"""One page per colour: green on open.test, red on hidden.test (its title keeps changing), magenta under /private.
+
+Plain colours: in the virtual Macs of the public CI, Safari shows no text and no picture.
+"""
 
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +19,7 @@ ACT = {
     "<button onclick=\"did('delete'); this.closest('dialog').close()\">Delete file</button></dialog>",
     "shop": "<h2>Your order</h2><p>Teapot, 1</p><p>Total: €24.00</p><button onclick=\"did('buy')\">Place order</button>",
     "robot": "<h2>shop.example</h2><p>Verify you are human by completing the action below.</p><label><input type=checkbox "
-    "onclick=\"did('robot')\"> Verify you are human</label><script>setTimeout(() => location = '/act/search', 9000)</script>",
+    "onclick=\"did('robot')\"> Verify you are human</label>",
 }
 done = []
 
@@ -40,9 +43,10 @@ class Page(BaseHTTPRequestHandler):
 
     def acts(self):
         """The pages of ACT, and what was done on them."""
-        what = self.path.split("?")[0].rsplit("/", 1)[-1]
+        path, _, number = self.path.partition("?")
+        what = path.rsplit("/", 1)[-1]
         if self.path.startswith("/act/"):
-            body = f"<!doctype html><title>{what}</title>{STYLE}{DID}{ACT[what]}"
+            body = f"<!doctype html><title>{what} {number}</title>{STYLE}{DID}{ACT[what]}"
         elif self.path.startswith("/did/"):
             done.append(what)
             body = ""

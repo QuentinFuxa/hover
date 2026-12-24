@@ -90,6 +90,12 @@ public enum ClickGuard {
         }
     }
 
+    /// Reads a picture away from Swift's own threads, as long as it takes. Vision blocks its thread and may need one of Swift's to
+    /// finish: with as many reads at once as the Mac has cores, none would ever end, and nothing else in Hover would run.
+    static func aside<T: Sendable>(_ read: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { c in readers.async { c.resume(returning: read()) } }
+    }
+
     /// Whether a click still needs the judge: words at the target, or the element's name, that may do something for good
     /// (`ActionGate.mayMatter`), or nothing to read (an icon).
     public static func needsJudge(element: String, textAtTarget: String?) -> Bool {

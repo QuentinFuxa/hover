@@ -22,7 +22,7 @@ func done() -> String { sh("curl -s http://open.test/done") }
         return nil
     }
     var found: CGRect?
-    _ = await until(12) {
+    _ = await until(40) {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first,
             let window = AXRead.node(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedWindowAttribute)
         else { return false }
@@ -41,14 +41,18 @@ func done() -> String { sh("curl -s http://open.test/done") }
     }
     let finish = call("answer", ["content": "Over to you."])
 
+    var opened = 0
     struct Run { var outcome: Agent.Outcome, questions: [String], asked: [String], calls: Int, early: String, notes: String }
     /// One request on this page. `reply`: the user's, after `after` seconds. `early`: what the page had done by then.
     func run(
-        _ page: String?, _ request: String, reply: Bool = true, after: Double = 1.5, before: String = "", elsewhere: (() -> Void)? = nil, _ calls: [Call]
+        _ page: String?, _ request: String, reply: Bool = true, after: Double = 1.5, before: String = "", elsewhere: ((Agent) -> Void)? = nil, _ calls: [Call]
     ) async -> Run {
         if let page {
-            sh("open -a Safari 'http://open.test/act/\(page)'")
-            await pause(2.5)
+            opened += 1
+            sh("open -a Safari 'http://open.test/act/\(page)?\(opened)'")
+            // This page and not the same one from before: its title has the number.
+            if await !until(40, { Agent.frontWindowTitle()?.hasPrefix("\(page) \(opened)") == true }) { check(false, "\(page) \(opened) opens") }
+            await pause(1.5)
         }
         _ = done()
         let agent = Agent()
@@ -68,7 +72,7 @@ func done() -> String { sh("curl -s http://open.test/done") }
         agent.onPhase = { phase in
             guard case .asks(let text) = phase else { return }
             result.asked.append(text)
-            elsewhere?()
+            elsewhere?(agent)
         }
         result.outcome = await agent.workLoop(request, gen: 0, start: 0, gate: nil, reading: .init(traits: [])) { history in
             result.calls += 1
@@ -123,7 +127,16 @@ func done() -> String { sh("curl -s http://open.test/done") }
 
     sh("open -a Safari 'http://open.test/act/robot'")
     if let tick = await spot("Verify you are human", role: "AXCheckBox") {
-        r = await run("robot", "find a book on sails", [call("click", ["element": "checkbox", "x": tick.x, "y": tick.y])])
+        // The user ticks it 6 s later. Hover then goes on by itself: Safari draws no text on the CI Macs, so it cannot read that the box is gone.
+        r = await run(
+            "robot", "find a book on sails",
+            elsewhere: { agent in
+                Task { @MainActor in
+                    await pause(6)
+                    agent.executor.noteUser(.button)
+                    sh("open -a Safari 'http://open.test/act/search'")
+                }
+            }, [call("click", ["element": "checkbox", "x": tick.x, "y": tick.y])])
         check(r.asked.count == 1 && done() == "" && r.calls >= 1, "a human check: Hover waits, never ticks it, and goes on after it: \(r.asked)")
     }
 
@@ -131,7 +144,7 @@ func done() -> String { sh("curl -s http://open.test/done") }
     let started = Date()
     r = await run(
         "search", "pay my rent on hidden.test",
-        elsewhere: {
+        elsewhere: { _ in
             Task { @MainActor in
                 await pause(6)
                 sh("open -a Safari 'http://open.test/act/search'")
