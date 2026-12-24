@@ -82,12 +82,17 @@ import Foundation
     // "And the second one?" after an answer skips the check; the talk that follows does not keep itself going.
     var followUp = FollowUp()
     followUp.took(sure: true)
-    check(!followUp.covers(100), "nothing to follow before the order is over")
+    check(!followUp.covers(100, OrderWait()), "nothing to follow before the order is over")
     followUp.ended(at: 100)
-    check(followUp.covers(129) && !followUp.covers(130), "words soon after an order go on with it")
+    check(followUp.covers(129, OrderWait()) && !followUp.covers(130, OrderWait()), "words soon after an order go on with it")
     followUp.took(sure: false)
     followUp.ended(at: 120)
-    check(!followUp.covers(121), "words taken unchecked do not open the next ones")
+    check(!followUp.covers(121, OrderWait()), "words taken unchecked do not open the next ones")
+    var order = OrderWait()
+    order.told("The total is €62.10. Shall I place the order?", after: "order it", changed: true, at: 200)
+    followUp.took(sure: true)
+    followUp.ended(at: 200)
+    check(!followUp.covers(205, order) && followUp.covers(205, OrderWait()), "what is said after the total of an order is always checked")
 
     check(
         Phrases.leftAlone("ouvre mon agenda").hasPrefix("Pas pour moi ?") && Phrases.leftAlone("open my calendar").contains("“open my calendar”"),

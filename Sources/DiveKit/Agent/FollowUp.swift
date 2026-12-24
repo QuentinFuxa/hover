@@ -7,7 +7,8 @@ struct FollowUp {
     /// talk in the room would keep the conversation open for itself.
     private var sure = false
 
-    func covers(_ saidAt: TimeInterval) -> Bool { Agent.justOpened(endedAt, saidAt: saidAt) }
+    /// Not while the question about the total of an order is open: a "yes" in the room must not place it.
+    func covers(_ saidAt: TimeInterval, _ wait: OrderWait) -> Bool { Agent.justOpened(endedAt, saidAt: saidAt) && wait.order(at: saidAt) == nil }
 
     mutating func took(sure: Bool) {
         self.sure = sure

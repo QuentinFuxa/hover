@@ -1271,7 +1271,7 @@ import ImageIO
     /// The hosted hands-free check overlaps inference. A failed check never authorizes an action.
     private func addressed(_ text: String, saidAt: TimeInterval, gen: Int) -> Task<Bool, Never>? {
         let sure = vouched || Self.justOpened(voiceOpenedAt, saidAt: saidAt)
-        if sure || followUp.covers(saidAt) {
+        if sure || followUp.covers(saidAt, wait) {
             followUp.took(sure: sure)
             return nil
         }
