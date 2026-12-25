@@ -77,15 +77,15 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
     // MARK: pointer
 
     /// Motion duration: T = (600 / rate) · ln(1 + d/150) / ln 5, capped at 1.2 s.
-    nonisolated public static func motionDuration(distance: Double, rate: Double = 2400) -> Double {
+    nonisolated public static func motionDuration(distance: Double, rate: Double = 1600) -> Double {
         guard distance > 1 else { return 0 }
         return min(1.2, (600 / rate) * log(1 + distance / 150) / log(5))
     }
 
     nonisolated public static func duration(distance: Double, speed: Command.Speed) -> Double {
         switch speed {
-        case .fast: return 0
-        case .balanced: return motionDuration(distance: distance, rate: 2400)
+        case .fast: return motionDuration(distance: distance, rate: 2600)
+        case .balanced: return motionDuration(distance: distance)
         case .deliberate: return motionDuration(distance: distance, rate: 900)
         case .pointsPerSecond(let v): return min(3, distance / v)
         }
@@ -94,33 +94,44 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
     /// Where our last move ended (to tell whether the user moved the pointer since).
     public private(set) var lastMoveEnd: CGPoint?
 
+    /// The direction it ended in.
+    private var heading: CGVector?
+
+    /// The displays that both ends are on.
+    private static func room(_ a: CGPoint, _ b: CGPoint) -> CGRect? {
+        let places = [a, b].compactMap { point -> CGRect? in
+            var display = CGDirectDisplayID(), count: UInt32 = 0
+            guard CGGetDisplaysWithPoint(point, 1, &display, &count) == .success, count > 0 else { return nil }
+            return CGDisplayBounds(display)
+        }
+        return places.count == 2 ? places[0].union(places[1]) : nil
+    }
+
     public func move(to target: CGPoint, speed: Command.Speed? = nil) async {
-        defer { lastMoveEnd = target }
         let start = pointer
-        let distance = hypot(target.x - start.x, target.y - start.y)
-        let duration = Self.duration(distance: distance, speed: speed ?? defaultSpeed)
-        let steps = duration == 0 ? 1 : max(4, Int(duration * 120))
+        let duration = Self.duration(distance: hypot(target.x - start.x, target.y - start.y), speed: speed ?? defaultSpeed)
         let held = heldButtons.first.map { Self.events(for: $0) }
-        // Minimum-jerk easing with a slight arc, so the motion reads as a hand, not a teleport.
-        // Drags stay straight so the drop point is exact.
-        let normal = distance > 0 ? CGPoint(x: -(target.y - start.y) / distance, y: (target.x - start.x) / distance) : .zero
-        let bow = held == nil ? min(40, distance * 0.08) : 0
-        for i in 1...steps {
-            // Stop means stop: no more pointer events once the task is cancelled.
-            if Task.isCancelled || halted { return }
-            let t = Double(i) / Double(steps)
-            let e = t * t * t * (10 - 15 * t + 6 * t * t)
-            let arc = sin(.pi * e) * bow
-            let p =
-                i == steps
-                ? target
-                : CGPoint(
-                    x: start.x + (target.x - start.x) * e + normal.x * arc,
-                    y: start.y + (target.y - start.y) * e + normal.y * arc)
+        // Drags stay straight so what they draw or select is exact.
+        let followed = lastMoveEnd.map { hypot($0.x - start.x, $0.y - start.y) < 3 } ?? false
+        let path = PointerPath(
+            from: start, to: target, heading: followed ? heading : nil, in: Self.room(start, target), bow: held == nil ? 0.15 : 0)
+        defer { lastMoveEnd = target; heading = path.heading ?? heading }
+        func go(_ p: CGPoint) {
             if let held { mouse(held.drag, p, held.cg) } else { mouse(.mouseMoved, p) }
             onPointer?(p)
-            if i < steps { try? await Task.sleep(nanoseconds: UInt64(duration / Double(steps) * 1e9)) }
         }
+        // The clock says where it is: a late frame never slows it down nor makes it stutter.
+        let began = ContinuousClock.now
+        while duration > 0 {
+            try? await Task.sleep(nanoseconds: 8_000_000)
+            // Stop means stop: no more pointer events once the task is cancelled.
+            if Task.isCancelled || halted { return }
+            let time = (ContinuousClock.now - began) / .seconds(duration)
+            if time >= 1 { break }
+            go(path.point(PointerPath.ease(time)))
+        }
+        if Task.isCancelled || halted { return }
+        go(target)
     }
 
     /// Clicks at the current pointer position, with the modifiers in `holding` down only for the click.

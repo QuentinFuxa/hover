@@ -1535,7 +1535,7 @@ import ImageIO
             hypot(last.x - executor.input.pointer.x, last.y - executor.input.pointer.y) < 3,
             hypot(pointerStart.x - last.x, pointerStart.y - last.y) > 3, !Task.isCancelled
         {
-            await executor.input.move(to: pointerStart, speed: .fast)
+            await executor.input.move(to: pointerStart)
         }
         if case .aborted = outcome {} else { answeredIn = executor.background }
         // Stopped before its answer: what Holo noted is not lost.
