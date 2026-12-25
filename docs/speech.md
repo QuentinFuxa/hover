@@ -109,21 +109,25 @@ Whisper receives the audio and returns the final words for utterances up to 30 s
 Parakeet, when downloaded, displays interim words and gives the final ones if the server does not answer.
 Use `defaults delete io.holodive.agent speechEngine` to restore automatic selection.
 
-## Experimental speech detection
+## Speech detection
 
-Both models run locally and are off by default. Enable either independently and restart Hover.
-Each installer converts published weights to Core ML, checks the output and installs the model under
-`~/.cache`. If the model is missing or fails to load, the usual speech filter and timing still work.
-Transcription follows the speech engine selected above.
+[Silero VAD](https://github.com/snakers4/silero-vad) (MIT) comes with Hover and is on by default. It runs on your Mac and
+filters out music and other sustained sounds. It checks every 32 ms, with a threshold of 0.6 for speech and 0.45 for
+continuing speech. Hover still checks loudness and onset time, and leaves out voices much quieter than yours: it learns
+your level on each microphone. If it heard a voice but nobody
+close enough until you stopped listening, it forgets that level: press ⌃H again and it learns it anew.
 
-[Silero VAD](https://github.com/snakers4/silero-vad) (MIT) can filter out music and other sustained
-sounds. It checks every 32 ms, with a threshold of 0.6 for speech and 0.45 for continuing speech.
-Hover still checks loudness and onset time.
+`uv run scripts/silero-vad.py` makes the model again from the published weights and compares the two.
+To go by loudness alone, run this command and restart Hover:
 
 ```sh
-uv run scripts/silero-vad.py
-defaults write io.holodive.agent sileroVAD -bool YES
+defaults write io.holodive.agent sileroVAD -bool NO
 ```
+
+### Smart Turn (experimental)
+
+Smart Turn also runs locally, and is off by default. Its installer converts published weights to Core ML, checks the
+output and installs the model under `~/.cache`. If the model is missing or fails to load, the usual timing still works.
 
 [Smart Turn v3.2](https://github.com/pipecat-ai/smart-turn) (BSD 2-Clause) uses intonation and pace
 to tell finished requests from unfinished ones without Scribe. The usual 550 ms pause becomes 1.1 s
@@ -136,7 +140,7 @@ uv run scripts/smart-turn.py
 defaults write io.holodive.agent smartTurn -bool YES
 ```
 
-To disable either option, repeat its `defaults write` command with `NO` and restart the app.
+To disable it, repeat the `defaults write` command with `NO` and restart the app.
 
 The end of a spoken turn is soft, with or without these models. Holo starts on the request at once,
 but its first action waits `turnSettleMs` (400 ms, less than Holo's usual time to a first action). If

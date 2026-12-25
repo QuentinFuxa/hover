@@ -22,6 +22,7 @@
    is **Open Hover**: type with ⌃⌘H until Hover says that you can talk.
 
 Return to **Hover → Settings…** with **⌘,** to review permissions, keys and shortcuts.
+**Advanced**, in the same window, has every option and command of the Hover menu.
 From any app, click Hover’s icon at the right of the menu bar to open the **Vault** or **Settings**, type or talk.
 If the orb asks you to sign in, click it to open **Vault**.
 

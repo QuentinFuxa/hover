@@ -106,7 +106,7 @@ to reset a preference. See [Preferences.swift](Sources/DiveKit/Preferences.swift
 | `settleSustained -bool NO` | on | While waiting for the screen to settle, ignore only what keeps moving (a video, an ad); off, everything that changed in the 0.7 s before an action is ignored, a closing dialog included |
 | `warmRamp -bool NO` | on | Before a task, ramp the connection up with one 512 KB request the server turns down (first request of a task ~0.45 s faster from Europe) |
 | `voiceReplies -bool YES` | off | Speak answers aloud (the mic is muted meanwhile) |
-| `sileroVAD -bool YES` | off | Use the optional Silero model for speech detection |
+| `sileroVAD -bool NO` | on | Tell speech from music, typing and other sounds with the Silero model that comes with Hover; off, by loudness alone |
 | `smartTurn -bool YES` | off | Use the optional Smart Turn model to time the end of your turn without ElevenLabs |
 | `speechEngine elevenlabs\|gradium\|local\|whisper-gpu` | ElevenLabs if connected, then Gradium, then this Mac | Choose the transcription engine in the Speech menu. ElevenLabs Scribe accepts browser sign-in or a key. Removing the selected speech connection restores automatic selection. See [speech options](docs/speech.md). |
 | `whisperURL URL` | `http://127.0.0.1:18004/v1` | The GPU Whisper endpoint (OpenAI-compatible `/audio/transcriptions`) |
@@ -192,7 +192,7 @@ See [speech options](docs/speech.md) for the local voice model, GPU Whisper and 
 | `Sources/DiveKit/Commands`, `Input`, `Screen` | Command parsing, keyboard and pointer input with CGEvent, screen capture with ScreenCaptureKit |
 | `Sources/Hover` | The app: companion, drawings, menus, `hover://` URLs |
 | `Sources/Hover/Orb` | The orb and what drops from it: sphere, text field, past requests, answers, questions |
-| `Sources/Hover/Setup` | Setup and Settings window: permissions, Vault, shortcuts |
+| `Sources/Hover/Setup` | Setup and Settings window: permissions, Vault, shortcuts, the Hover menu |
 | `Sources/HoverBench` | `hover-bench` |
 | `scripts` | Build, try a change (`dev.sh`), test, DMG (`dmg.sh` and `dmg/`) |
 
