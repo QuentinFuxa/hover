@@ -188,6 +188,7 @@ python3 bench/background/serve.py & .build/swiftc/release/HoverBench --backgroun
 .build/swiftc/release/HoverBench --addressed bench/addressed/cases.json      # or holdout.json, questions.json (small talk)
 .build/swiftc/release/HoverBench --addressed bench/addressed/answers.json    # after a question of Hover's
 .build/swiftc/release/HoverBench --addressed bench/addressed/short.json      # short, vague or misheard orders
+.build/swiftc/release/HoverBench --addressed bench/addressed/people.json     # what only a person nearby could answer
 .build/swiftc/release/HoverBench --interjection bench/interjection/cases.json    # or holdout.json
 .build/swiftc/release/HoverBench --requests bench/requests/cases.json        # or holdout.json
 ```
