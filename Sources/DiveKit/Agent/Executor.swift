@@ -546,7 +546,7 @@ public enum InkEvent: Sendable {
             guard let d = ScreenCapture.displays().first(where: { $0.id == id }) else {
                 throw InputError("No display \(id). Use an ID from the display list.")
             }
-            await input.move(to: CGPoint(x: d.frame.midX, y: d.frame.midY), speed: .fast)
+            await input.move(to: CGPoint(x: d.frame.midX, y: d.frame.midY))
             focus = nil
             return "the next screenshot shows display \(id)"
         case .confirm(_, let x, let y, let text):  // no time limit: the action waits for the user

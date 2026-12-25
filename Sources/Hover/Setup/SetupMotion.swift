@@ -1,3 +1,4 @@
+import DiveKit
 import SwiftUI
 
 // Motion for the setup window, ported with restraint from component libraries the team likes:
@@ -119,30 +120,25 @@ struct AgentCursor: View {
         func hover(_ t: Double) -> CGPoint {
             CGPoint(x: rest.x + 3 * sin(t * 1.7), y: rest.y + 4 * sin(t * 2.1 + 0.6))
         }
-        func lerp(_ a: CGPoint, _ b: CGPoint, _ k: Double) -> CGPoint {
-            CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)
-        }
-        // A slight arc on the way, as a hand moves.
-        func arc(_ a: CGPoint, _ b: CGPoint, _ k: Double, bend: CGFloat) -> CGPoint {
-            let p = lerp(a, b, k)
-            return CGPoint(x: p.x + bend * CGFloat(sin(k * .pi)), y: p.y)
-        }
+        // The curves of Hover's real pointer, wider: the way back follows from the way there.
+        let there = PointerPath(from: hover(3.2), to: press, bow: 0.4)
+        let back = PointerPath(from: press, to: hover(5.9), heading: there.heading, bow: 0.4)
         let idleTilt = { (t: Double) in 2.5 * sin(t * 1.3) }
         switch t {
         case ..<3.2:
             return Frame(tip: hover(t), size: Self.logo, tilt: idleTilt(t), spark: 0, press: press)
         case ..<4.2:
-            let k = houseEase(t - 3.2)
+            let k = PointerPath.ease(t - 3.2)
             let size = Self.logo + (Self.pointer - Self.logo) * CGFloat(min(1, k * 1.6))
-            return Frame(tip: arc(hover(3.2), press, k, bend: 46), size: size, tilt: idleTilt(3.2) * (1 - k), spark: 0, press: press)
+            return Frame(tip: there.point(k), size: size, tilt: idleTilt(3.2) * (1 - k), spark: 0, press: press)
         case ..<4.65:
             let k = (t - 4.2) / 0.45
             let size = Self.pointer * (1 - 0.14 * CGFloat(sin(min(1, k * 2) * .pi)))  // a press: down and back up
             return Frame(tip: press, size: size, tilt: 0, spark: k, press: press)
         case ..<5.9:
-            let k = houseEase((t - 4.65) / 1.25)
+            let k = PointerPath.ease((t - 4.65) / 1.25)
             let size = Self.pointer + (Self.logo - Self.pointer) * CGFloat(k)
-            return Frame(tip: arc(press, hover(5.9), k, bend: -30), size: size, tilt: idleTilt(5.9) * k, spark: 0, press: press)
+            return Frame(tip: back.point(k), size: size, tilt: idleTilt(5.9) * k, spark: 0, press: press)
         default:
             return Frame(tip: hover(t), size: Self.logo, tilt: idleTilt(t), spark: 0, press: press)
         }
