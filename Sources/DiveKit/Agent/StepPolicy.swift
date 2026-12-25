@@ -3,11 +3,13 @@ import Foundation
 /// A weak visual signal gets one fast re-check. A tool error is stronger evidence.
 enum ThinkingDecision: String {
     case forced, disabled, strategy, namedClick, failure, repeated, stalled, verifyState, recheck, routine, retry
+    /// The screen does not wait: seconds of reasoning are about a screen that is gone.
+    case live
 
     var enabled: Bool {
         switch self {
         case .forced, .strategy, .namedClick, .failure, .repeated, .stalled, .verifyState: return true
-        case .disabled, .recheck, .routine, .retry: return false
+        case .disabled, .recheck, .routine, .retry, .live: return false
         }
     }
 
@@ -27,8 +29,9 @@ enum ThinkingDecision: String {
     static func choose(
         mode: String, adaptive: Bool, strategy: Bool, failed: Bool = false,
         repeated: Bool = false, stuckSteps: Int = 0,
-        request: String = "", pointer: PointerAction? = nil, first: Bool = false
+        request: String = "", pointer: PointerAction? = nil, first: Bool = false, movesOn: Bool = false
     ) -> Self {
+        if movesOn, mode != "on" { return .live }
         guard mode == "auto" || (mode == "task" && first) else { return everyStep(mode) ? .forced : .disabled }
         if strategy { return .strategy }
         // Answered at once, "click Q3" clicks something else when there is no Q3 on screen.

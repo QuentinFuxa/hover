@@ -242,14 +242,26 @@ matching app. Leave private information out. Hover only saves notes that you ent
 
 See [the repeatable native and model checks](../bench/hybrid/README.md) for measurements and limits.
 
-## Waiting for something
+## Things that move by themselves
 
-Ask Hover to do something when a download, an export or a build ends. It watches that part of the
+**Waiting.** Ask Hover to do something when a download, an export or a build ends. It watches that part of the
 window on your Mac, for up to an hour, without calling Holo, and goes on when the text appears or the
 movement stops. You can work in another app meanwhile: Hover looks at the watched window by itself, even
 partly behind others or moved, and reads its text when it is done. Leave a corner of it visible: browsers and other apps stop
 drawing a window that is entirely covered, so nobody can tell what goes on in it. Hover then says so, and goes on
 when a corner shows again. The same goes for a window that is minimized or on another desktop. In a browser, keep the same tab in front.
+
+**Reacting.** When something moves by itself and must be followed, lined up with or avoided, Holo is too slow to choose each
+key: about a second per look. It points at the things that matter and writes a few lines of code once, then
+your Mac follows them and presses the keys many times a second. This needs *Holo may make tools*
+([`makesTools`](../README.md), off by default), since that code runs in the same sandbox as the tools Holo makes.
+
+It follows what glides, not what jumps from one square of a board to the next: there, Holo goes on at its own pace.
+
+It presses only the arrows, space, and W A S D, plus Return to start. It stops as soon as you touch the mouse
+or the keyboard, speak, or open another app, when a text field takes the focus, when nothing moves any more,
+or after five minutes at most. It follows things by their colour: a photo, a 3D scene or a thing of the same
+colour as its background are out of reach.
 
 ## Multi-step requests and verification
 

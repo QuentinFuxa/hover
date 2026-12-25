@@ -1628,6 +1628,8 @@ import ImageIO
         var stuckSteps = 0
         /// The last thing that was watched for, whether it happened, and the window it was in.
         var watched: (watch: Watch, met: Bool, window: WatchedWindow?, step: Int)?
+        /// The screen changed by itself while Holo was looking at it (`movesOn`).
+        var movesOn = false
         var gate: Gate?
         var latencyStart: TimeInterval
         var sendKeys = SendRule.Keys()
@@ -1767,7 +1769,7 @@ import ImageIO
         found = nil
         guardrail.begin()
         madeTools = settings.makesTools ? ToolBox.tools : []
-        (newTool, pageElements, siteAnswers) = (nil, [], [:])
+        (newTool, pageElements, siteAnswers, lastReflex, deaf) = (nil, [], [:], nil, nil)
         if let reading { reader = nil; known = reading } else { read(request) }
         touchesSeen = executor.pause.count
         let first: Frame? = if let initialFrame { initialFrame } else { await capture(gen) }
@@ -1946,6 +1948,7 @@ import ImageIO
                             turn.humanCheck = check
                             break streamLoop
                         }
+                        if turn.calls.isEmpty, known.has(.live), let now = screen?.frame() { run.movesOn = Self.movesOn(context.frame, now) }
                         log?.event("toolCall", metrics: .init(step: run.step, ms: receivedMs), debug: ["name": call.name, "arguments": call.arguments])
                         turn.calls.append(call)
                         let completed = turn.completed
@@ -2184,12 +2187,15 @@ import ImageIO
                 return .failed("I was going round in circles: the same action kept doing nothing on screen.")
             }
             if repeats >= 2 { notes.append("You repeated the same action \(repeats + 1) times without effect. Do something different, or answer.") }
+            if run.movesOn, settings.makesTools, !liveTools().isEmpty, let late = Reflex.byHand(turn.calls.map(\.name), ran: lastReflex != nil) {
+                notes.append(late)
+            }
             if executor.userInterrupted { notes.append(TouchPause.note) }
             if !steering.isEmpty { notes.append(takeSteering(&run)) }
             run.thinking = ThinkingDecision.choose(
                 mode: settings.thinking, adaptive: settings.adaptiveThinking,
                 strategy: strategy, failed: turn.failed, repeated: sameSpot, stuckSteps: run.stuckSteps,
-                request: run.request + steerLog, pointer: turn.pointer)
+                request: run.request + steerLog, pointer: turn.pointer, movesOn: run.movesOn)
             if sameSpot { run.stuckSteps = max(run.stuckSteps, 2) }
             nudges = 0
         }
@@ -2699,6 +2705,8 @@ import ImageIO
                 || (backgroundTurn != nil && !BackgroundRequest.permits(call.name, browser: Browser.isBrowser(target.name)))
                 || [
                     "scroll_to_end", "copy_part", "copy_region", "copy_table", "draw_diagram", "read_diagram", "pixel_art", "look_at_display", Watch.name,
+                    Reflex.name,
+                    Reflex.again,
                 ].contains(call.name)
                 || Spreadsheet.tools.contains(call.name) || FinderFiles.tools.contains(call.name) || MadeTool.own.contains(call.name)
                 || madeTools.contains(where: { $0.name == call.name })
@@ -2843,46 +2851,151 @@ import ImageIO
     /// What the user said about each site they had not named.
     private var siteAnswers: [String: Bool] = [:]
 
-    /// For what happens by itself.
-    private func liveTools() -> [[String: Any]] {
-        guard known.has(.live), executor.background == nil, settings.stream else { return [] }
-        return [Watch.schema]
+    /// The reflex that ran last in this task, with what it knows of the place.
+    private var lastReflex: (reflex: Reflex, eye: LocalEye, worked: Bool)?
+    /// The keys that did not start it, up to this step. Any other action may have changed that.
+    private var deaf: (starts: Reflex.Deaf, step: Int)?
+
+    /// Whether the screen Holo was shown went on without waiting for its answer: nothing was done meanwhile. A clock in the menu bar or
+    /// a caret does not count.
+    static func movesOn(_ shown: Frame, _ now: Frame) -> Bool {
+        [.localized, .changed].contains(FrameDiff.effect(shown, now, focus: nil))
     }
 
-    /// Why a watch must end now. The user's hand does not count: they may use their Mac meanwhile.
-    private func endsLive(_ gen: Int) -> String? {
+    /// For what moves or happens by itself. A reflex runs code of Holo's, as a made tool does.
+    private func liveTools() -> [[String: Any]] {
+        guard known.has(.live), executor.background == nil, settings.stream else { return [] }
+        guard settings.makesTools else { return [Watch.schema] }
+        return [Watch.schema, Reflex.schema] + (lastReflex == nil ? [] : [Reflex.againSchema])
+    }
+
+    /// Why a tool that goes on by itself must end now. The user's hand counts only for one that presses keys.
+    private func endsLive(_ gen: Int, app: pid_t?, touches: Bool) -> String? {
         if Task.isCancelled || !isCurrent(gen) { return "the task was stopped" }
         if !steering.isEmpty || executor.heldForVoice { return "the user just spoke" }
+        guard touches else { return nil }
+        if executor.pause.paused || executor.pause.acted(since: touchesSeen) || executor.userInterrupted { return "the user touched the Mac" }
+        if observationPID != app { return "another app came to the front" }
         return nil
     }
 
-    /// watch. Nil for any other.
+    /// watch, reflex and reflex_again. Nil for any other.
     private func liveTool(_ call: HoloClient.ToolCall, _ c: StepContext, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult? {
-        guard call.name == Watch.name else { return nil }
+        guard [Watch.name, Reflex.name, Reflex.again].contains(call.name) else { return nil }
         restartable = false; turn.ran = true
         let started = ProcessInfo.processInfo.systemUptime
         func refuse(_ why: String) -> CallResult { turn.outputs.append("✗ " + why); turn.failed = true; return .next }
         guard let screen, screen.running, screen.displayID == c.frame.displayID else { return refuse("The screen cannot be followed now. Use wait.") }
         if let hidden = HiddenWindows.front { return refuse("\(hidden) is hidden from you: nothing was done.") }
         do {
-            let asked = try Watch(call.args), last = run.watched.flatMap { run.step - $0.step == 1 ? $0 : nil }
-            let watch = asked.follows(last?.met == true ? last?.watch : nil)
-            emit(run.gen, .caption("Watching" + (watch.text.isEmpty ? "" : " · " + watch.text.prefix(40))))
-            let window = watchedWindow(watch, last.map { ($0.watch, $0.window) }, c.frame)
-            let (said, met) = await follow(watch, in: window, on: screen, gen: run.gen)
+            if call.name == Watch.name {
+                let asked = try Watch(call.args), last = run.watched.flatMap { run.step - $0.step == 1 ? $0 : nil }
+                let watch = asked.follows(last?.met == true ? last?.watch : nil)
+                emit(run.gen, .caption("Watching" + (watch.text.isEmpty ? "" : " · " + watch.text.prefix(40))))
+                let window = watchedWindow(watch, last.map { ($0.watch, $0.window) }, c.frame)
+                let (said, met) = await follow(watch, in: window, on: screen, gen: run.gen)
+                guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+                run.watched = (watch, met, window, run.step)
+                touchesSeen = executor.pause.count  // they may use their Mac meanwhile
+                log?.event(
+                    "watch", metrics: .init(step: run.step, ms: ms(since: started), ok: met), debug: ["until": watch.until.rawValue, "text": watch.text])
+                run.readings.append(said)
+                turn.outputs.append(said)
+                turn.needsFreshFrame = true
+                return .next
+            }
+            guard settings.makesTools else { return refuse("There is no \(call.name).") }
+            guard call.name == Reflex.name || lastReflex != nil else { return refuse("No reflex has run yet: call reflex.") }
+            var reflex = try Reflex(
+                call.name == Reflex.name ? call.args : call.args.filter { ["start_key", "seconds"].contains($0.key) }, last: lastReflex?.reflex)
+            if let why = Self.typesElsewhere(reflex) { return refuse(why) }
+            if let known = deaf, run.step - known.step > 1 { deaf = nil }
+            if let why = deaf?.starts.refuses(reflex) {
+                deaf?.step = run.step
+                return refuse(why)
+            }
+            await uncover(reflex.zone, of: c.frame)
+            guard let now = screen.pixels(reflex.zone, checked: true, side: Pixels.fine) else {
+                return refuse("I could not see the zone.")
+            }
+            let eye: LocalEye
+            if let last = lastReflex, call.name == Reflex.again || last.worked && reflex.repeats(last.reflex) {
+                last.eye.forget()
+                (reflex.zone, reflex.things) = (last.reflex.zone, last.reflex.things)
+                eye = last.eye
+            } else {
+                guard let shown = Pixels(jpeg: c.frame.jpeg, zone: reflex.zone, side: Pixels.fine) else { return refuse("I could not see the zone.") }
+                guard let new = LocalEye(shown: shown, now: now, names: reflex.things) else {
+                    return refuse(LocalEye.missed(reflex.things.map(\.name), shown, zone: reflex.zone))
+                }
+                let lost = reflex.things.map(\.name).filter { !new.names.contains($0) }
+                guard lost.isEmpty else { return refuse(LocalEye.missed(lost, shown, zone: reflex.zone)) }
+                eye = new
+            }
+            let known = lastReflex?.eye === eye && lastReflex?.worked == true
+            lastReflex = (reflex, eye, known)
+            emit(run.gen, .caption("Reacting"))
+            let app = observationPID, gen = run.gen, input = executor.input
+            var checked = 0.0, focused = ProcessInfo.processInfo.systemUptime
+            let running = ReflexRun(
+                reflex, eye: eye,
+                world: .init(
+                    revision: { screen.revision },
+                    pixels: {
+                        let t = ProcessInfo.processInfo.systemUptime, due = t - checked > 0.25
+                        if due { checked = t }
+                        return screen.pixels(reflex.zone, checked: due)
+                    },
+                    tap: { try await input.tap($0) }, hold: { key, on in if on { try input.hold(key) } else { input.release(key) } },
+                    stop: { [weak self] in
+                        guard let self else { return "the task was stopped" }
+                        if let why = self.endsLive(gen, app: app, touches: true) { return why }
+                        let t = ProcessInfo.processInfo.systemUptime
+                        guard t - focused > 1 else { return nil }
+                        focused = t
+                        return FieldText.focusedField() == nil ? nil : "a text field took the focus"
+                    },
+                    words: {
+                        guard let jpeg = screen.frame()?.jpeg else { return [] }
+                        return await ClickGuard.aside { Reflex.words(ScreenText.place(jpeg) ?? [], near: reflex.zone) }
+                    }))
+            turn.touched = true; turn.needsFreshFrame = true; run.changed = true
+            defer {
+                log?.event(
+                    "reflex", metrics: .init(step: run.step, ms: ms(since: started), ok: !running.why.isEmpty),
+                    debug: [
+                        "code": reflex.code, "why": running.why, "looks": running.looks, "ticks": running.ticks, "keys": running.keys,
+                        "lookMs": running.looks > 0 ? running.looking / Double(running.looks) * 1000 : 0,
+                    ])
+            }
+            let said = try await running.run()
+            lastReflex?.worked = known || running.worked
+            deaf = running.waited ? (.init(keys: (deaf?.starts.keys ?? []) + [reflex.startKey], words: running.screenWords), run.step) : nil
             guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
-            run.watched = (watch, met, window, run.step)
-            touchesSeen = executor.pause.count  // they may use their Mac meanwhile
-            log?.event(
-                "watch", metrics: .init(step: run.step, ms: ms(since: started), ok: met), debug: ["until": watch.until.rawValue, "text": watch.text])
             run.readings.append(said)
-            turn.outputs.append(said)
-            turn.needsFreshFrame = true
+            turn.outputs.append(said + " Look at the screen for the result.")
             return .next
         } catch {
             guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
             return refuse((error as? InputError)?.message ?? "\(error)")
         }
+    }
+
+    /// Keys go where the focus is: never to a text, nor to a button that they would press.
+    private static func typesElsewhere(_ reflex: Reflex) -> String? {
+        if FieldText.focusedField() != nil { return "A text field has the focus: the keys would be typed there. Click where it moves first." }
+        guard let role = FieldText.focusedRole(), ["AXButton", "AXLink", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton"].contains(role),
+            reflex.startKey == "space" || reflex.startKey == "return" || reflex.code.contains("space")
+        else { return nil }
+        return "A button or a link has the focus: the key would press it. Click where it moves first."
+    }
+
+    /// The pointer would be one more thing in the zone.
+    private func uncover(_ zone: CGRect, of frame: Frame) async {
+        guard let at = frame.grid(executor.input.pointer), zone.insetBy(dx: -15, dy: -25).contains(CGPoint(x: at.x, y: at.y)) else { return }
+        let x = zone.maxX + 30 < 1000 ? zone.maxX + 30 : max(0, zone.minX - 30)
+        await executor.input.move(to: frame.point(Double(x), Double(at.y)))
+        try? await Task.sleep(nanoseconds: 80_000_000)  // for a picture without it
     }
 
     /// The window that `watch` is about: the one of the last watch while the user works in another app, since the screenshot shows that app.
@@ -2916,7 +3029,7 @@ import ImageIO
                 + "If that is enough, answer. If it is still going, call watch again with the same zone. Do not bring the window back only to look at it."
         }
         while true {
-            if let why = endsLive(gen) { return ("Stopped watching after \(spent()): \(why).", false) }
+            if let why = endsLive(gen, app: app, touches: false) { return ("Stopped watching after \(spent()): \(why).", false) }
             let now = ProcessInfo.processInfo.systemUptime
             if now - started > watch.minutes * 60 {
                 return (await told("It did not happen in \(spent()). Look, then watch again if it is still going."), false)

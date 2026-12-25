@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8"><title>Snake</title><link rel="stylesheet" href="page.css">
+<header>Mini games · Snake</header>
+<main><div class="bar"><span>Score <b id="score">0</b></span><span>Best <b id="best">0</b></span></div>
+<canvas id="c" width="480" height="480"></canvas><p>Arrow keys to turn. Press space for a new game.</p></main>
+<script>
+const g = c.getContext('2d'), N = 20, S = 24, W = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+let snake, dir, turns, food, on = false, over = false, points = 0;
+const bench = window.bench = { total: 0, best: 0, games: 0 };
+const place = () => { do food = [Math.random() * N | 0, Math.random() * N | 0]; while (snake.some(p => p[0] == food[0] && p[1] == food[1])); };
+const reset = () => { snake = [[8, 10], [7, 10], [6, 10], [5, 10]]; dir = [1, 0]; turns = []; points = 0; place(); };
+const begin = () => { reset(); on = true; over = false; bench.games++; };
+addEventListener('keydown', e => {
+  if (e.key == ' ') { e.preventDefault(); if (!on) begin(); }
+  const w = W[e.key]; if (!w) return;
+  e.preventDefault();
+  const last = turns[turns.length - 1] || dir;
+  if (on && turns.length < 2 && w[0] != -last[0] | w[1] != -last[1]) turns.push(w);
+});
+setInterval(() => {
+  if (on) {
+    dir = turns.shift() || dir;
+    const h = [snake[0][0] + dir[0], snake[0][1] + dir[1]];
+    if (h[0] < 0 || h[1] < 0 || h[0] >= N || h[1] >= N || snake.slice(0, -1).some(p => p[0] == h[0] && p[1] == h[1])) { on = false; over = true; }
+    else { snake.unshift(h); if (h[0] == food[0] && h[1] == food[1]) { points++; bench.total++; bench.best = Math.max(bench.best, points); place(); } else snake.pop(); }
+  }
+  draw();
+}, 130);
+function draw() {
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, 480, 480);
+  g.fillStyle = '#ef4444'; g.beginPath(); g.arc(food[0] * S + S / 2, food[1] * S + S / 2, S / 2 - 3, 0, 7); g.fill();
+  snake.forEach((p, i) => { g.fillStyle = i ? '#4ade80' : '#16a34a'; g.beginPath(); g.roundRect(p[0] * S + 1, p[1] * S + 1, S - 2, S - 2, 5); g.fill(); });
+  if (over) { g.fillStyle = 'rgba(15,23,42,.6)'; g.fillRect(0, 190, 480, 100); g.fillStyle = '#fff'; g.font = '26px system-ui'; g.textAlign = 'center'; g.fillText('Game over. Space to play again', 240, 248); }
+  score.textContent = points; best.textContent = bench.best;
+}
+reset(); draw();
+</script>

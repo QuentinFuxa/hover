@@ -15,6 +15,8 @@ struct Pixels: Equatable {
 
     /// The longest side read many times a second.
     static let side = 240
+    /// To find a small thing where Holo pointed, every pixel of the screenshot counts.
+    static let fine = 800
 
     /// The size `zone` (0 to 1000 of the picture) is read at, and where it starts.
     private static func fit(_ zone: CGRect, _ width: Int, _ height: Int, _ side: Int) -> (x: Int, y: Int, w: Int, h: Int, outW: Int, outH: Int)? {

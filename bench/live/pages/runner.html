@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8"><title>Desert run</title><link rel="stylesheet" href="page.css">
+<header>Mini games · Desert run</header>
+<main><div class="bar"><span>Cactuses passed <b id="score">0</b></span><span>Best <b id="best">0</b></span></div>
+<canvas id="c" width="600" height="200"></canvas><p>Space to jump over the cactuses. Space also starts a game.</p></main>
+<script>
+const g = c.getContext('2d'); let h = 0, u = 0, all, speed, on = false, over = false, points = 0, last = 0;
+const bench = window.bench = { total: 0, best: 0, games: 0 };
+const reset = () => { all = [{ x: 560, w: 14, h: 30 }]; speed = 240; h = u = points = 0; }; reset();
+addEventListener('keydown', e => { if (e.key != ' ') return; e.preventDefault(); if (!on) { reset(); on = true; over = false; bench.games++; } else if (h == 0) u = 560; });
+requestAnimationFrame(function loop(t) {
+  const d = Math.min(.05, (t - last) / 1000); last = t;
+  if (on) {
+    u -= 1700 * d; h = Math.max(0, h + u * d); if (h == 0) u = 0;
+    speed += 4 * d; all.forEach(a => { a.x -= speed * d; });
+    if (all[0].x < -30) { all.shift(); points++; bench.total++; bench.best = Math.max(bench.best, points); }
+    if (all[all.length - 1].x < 250) all.push({ x: 600 + Math.random() * 120, w: 12 + Math.random() * 14, h: 24 + Math.random() * 14 });
+    if (all.some(a => a.x < 66 && a.x + a.w > 44 && h < a.h - 4)) { on = false; over = true; }
+  }
+  g.fillStyle = '#fafafa'; g.fillRect(0, 0, 600, 200); g.fillStyle = '#9ca3af'; g.fillRect(0, 170, 600, 2);
+  g.fillStyle = '#2563eb'; g.beginPath(); g.roundRect(42, 130 - h, 26, 40, 5); g.fill(); g.fillStyle = '#fff'; g.fillRect(58, 138 - h, 5, 5);
+  g.fillStyle = '#15803d'; all.forEach(a => { g.beginPath(); g.roundRect(a.x, 170 - a.h, a.w, a.h, 4); g.fill(); });
+  if (over) { g.fillStyle = '#111'; g.font = '22px system-ui'; g.textAlign = 'center'; g.fillText('Game over. Space to run again', 300, 70); }
+  score.textContent = points; best.textContent = bench.best;
+  requestAnimationFrame(loop);
+});
+</script>

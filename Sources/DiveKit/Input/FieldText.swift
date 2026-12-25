@@ -61,6 +61,15 @@ public enum FieldText {
         return field
     }
 
+    /// What has the focus, if macOS says so.
+    @MainActor static func focusedRole() -> String? {
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+            let element = focused, CFGetTypeID(element) == AXUIElementGetTypeID()
+        else { return nil }
+        return string(element as! AXUIElement, kAXRoleAttribute)
+    }
+
     /// A password is asked for: secure input is on, and its field has the focus, or macOS does not say what has it. Secure input
     /// alone proves nothing: a terminal can keep it on all day.
     @MainActor static func awaitsPassword() -> Bool {

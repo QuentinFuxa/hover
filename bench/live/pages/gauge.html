@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8"><title>Pressure</title><link rel="stylesheet" href="page.css">
+<header>Control room · Pressure</header>
+<main><div class="bar"><span>In the green zone <b id="share">0</b> % of the time</span></div>
+<canvas id="c" width="600" height="120"></canvas><p>The pressure drifts by itself. The left and right arrows bring the needle back.</p></main>
+<script>
+const g = c.getContext('2d'), down = {}, a = Math.random() * 6, b = Math.random() * 6; let x = 300, zone = 300, inside = 0, all = 0, last = 0;
+const bench = window.bench = { insidePercent: 0, seconds: 0 };
+for (const type of ['keydown', 'keyup']) addEventListener(type, e => { if (e.key.startsWith('Arrow')) { e.preventDefault(); down[e.key] = type == 'keydown'; } });
+requestAnimationFrame(function loop(t) {
+  const d = Math.min(.05, (t - last) / 1000), s = t / 1000; last = t;
+  zone = 300 + 150 * Math.sin(s / 7 + a);
+  x += d * (70 * Math.sin(s / 2.3 + b) + 40 * Math.sin(s / 0.9 + a) + 190 * ((down.ArrowRight ? 1 : 0) - (down.ArrowLeft ? 1 : 0)));
+  x = Math.max(8, Math.min(592, x)); all += d; if (Math.abs(x - zone) < 45) inside += d;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 120); g.fillStyle = '#4ade80'; g.fillRect(zone - 45, 30, 90, 60);
+  g.fillStyle = '#b91c1c'; g.fillRect(x - 4, 14, 8, 92);
+  share.textContent = bench.insidePercent = Math.round(100 * inside / Math.max(all, .1)); bench.seconds = Math.round(all);
+  requestAnimationFrame(loop);
+});
+</script>
