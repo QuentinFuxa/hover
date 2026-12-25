@@ -82,10 +82,11 @@ struct BorderBeam: ViewModifier {
 }
 extension View { func borderBeam(_ radius: CGFloat = 10) -> some View { modifier(BorderBeam(radius: radius)) } }
 
-/// The H cursor, alive: on the welcome screen the logo itself hovers in place, then every few seconds
+/// Hover's cursor, alive: on the welcome screen the logo itself hovers in place, then every few seconds
 /// shrinks to pointer size, glides to the button, presses it with a spark (React Bits' Click Spark) and
 /// flies home. It never clicks for real.
 struct AgentCursor: View {
+    @Environment(\.palette) private var p
     /// Where the logo rests, and the button it visits, in this view's coordinates.
     let home: CGRect
     let target: CGRect
@@ -101,10 +102,10 @@ struct AgentCursor: View {
             ZStack(alignment: .topLeading) {
                 Spark(progress: f.spark).position(f.press)
                 // Drawn at logo size and scaled about its tip, so the tip sits exactly on the point.
-                HoloCursor(size: Self.logo)
-                    .scaleEffect(f.size / Self.logo, anchor: UnitPoint(x: 6.0 / 26, y: 5.0 / 26))
-                    .rotationEffect(.degrees(f.tilt), anchor: UnitPoint(x: 6.0 / 26, y: 5.0 / 26))
-                    .position(x: f.tip.x + Self.logo * (0.5 - 6.0 / 26), y: f.tip.y + Self.logo * (0.5 - 5.0 / 26))
+                HoverMark(size: Self.logo, edge: p.ground)
+                    .scaleEffect(f.size / Self.logo, anchor: HoverMark.tip)
+                    .rotationEffect(.degrees(f.tilt), anchor: HoverMark.tip)
+                    .position(x: f.tip.x + Self.logo * (0.5 - HoverMark.tip.x), y: f.tip.y + Self.logo * (0.5 - HoverMark.tip.y))
             }
         }
         .allowsHitTesting(false)
@@ -114,7 +115,7 @@ struct AgentCursor: View {
 
     func frame(at t: Double) -> Frame {
         // The tip's resting place: the logo's own tip inside its 56-pt box.
-        let rest = CGPoint(x: home.minX + Self.logo * 6 / 26, y: home.minY + Self.logo * 5 / 26)
+        let rest = CGPoint(x: home.minX + Self.logo * HoverMark.tip.x, y: home.minY + Self.logo * HoverMark.tip.y)
         let press = CGPoint(x: target.maxX - 24, y: target.midY + 3)
         func hover(_ t: Double) -> CGPoint {
             CGPoint(x: rest.x + 3 * sin(t * 1.7), y: rest.y + 4 * sin(t * 2.1 + 0.6))

@@ -135,11 +135,17 @@ private final class HandView: LayerView {
             layer?.addSublayer(shape)
         }
         ring.fillColor = H.Pointer.edge.withAlphaComponent(0.16).cgColor
-        for (color, width) in [(H.Pointer.edge, H.Pointer.edgeWidth), (H.Pointer.body, H.Pointer.bodyWidth)] {
+        let mark = Mark(H.Pointer.size)
+        // Both edges first: together they fill the gap, and the mark reads on any background.
+        for (path, color, width) in [
+            (mark.tip, H.paper, 2 * H.Pointer.outline), (mark.ball, H.paper, 2 * H.Pointer.outline), (mark.tip, H.ink, 0), (mark.ball, H.Pointer.ball, 0),
+        ] {
             let shape = CAShapeLayer()
-            shape.path = H.Pointer.path()
+            shape.path = path
             shape.fillColor = color.cgColor; shape.strokeColor = color.cgColor
             shape.lineWidth = width; shape.lineJoin = .round
+            // The mark has y down.
+            shape.setAffineTransform(CGAffineTransform(scaleX: 1, y: -1))
             arrow.addSublayer(shape)
         }
         arrow.shadowOpacity = 0.35; arrow.shadowRadius = 3; arrow.shadowOffset = CGSize(width: 0, height: -4)
