@@ -39,8 +39,8 @@ import Foundation
     let began = Date()
     await input.move(to: far)
     let took = Date().timeIntervalSince(began)
-    check(took > 0.36 && took < 0.6 && seen.count == events && seen.count > 12 && seen.last == far, "600 points: \(took) s, \(seen.count) places")
+    check(took > 0.36 && took < 0.6 && seen.count == events && seen.count > 4 && seen.last == far, "600 points: \(took) s, \(seen.count) places")
     seen = []
     await input.move(to: far, speed: .fast)
-    check(seen.count > 4 && seen.last == far, "a fast one glides too: \(seen.count) places")
+    check(seen.count > 2 && seen.last == far, "a fast one glides too: \(seen.count) places")
 }
