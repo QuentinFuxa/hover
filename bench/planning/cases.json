@@ -1,0 +1,10 @@
+[
+  {"id": "trip-fr", "request": "J'habite à Paris. Je veux voir un ami à Avignon et un autre à Toulon, et louer une voiture entre les deux pour me balader. Départ le lundi 18 janvier 2027, retour le dimanche 24 janvier 2027, 1 adulte sans carte de réduction, voiture économique. Trouve le plus rentable : arriver à Avignon et repartir de Toulon, ou l'inverse ; et rendre la voiture dans l'autre ville, ou la ramener au point de départ et reprendre le train de là. Compte les prix et les durées. Ne réserve rien.", "facts": 9},
+  {"id": "trip-open", "request": "J'habite à Paris, je veux voir un ami à Avignon et un à Toulon en train, avec une voiture de location entre les deux. Quel est le plan le plus rentable ? Ne réserve rien.", "facts": 9},
+  {"id": "trip-one-leg", "request": "Trouve le train direct le moins cher de Paris à Avignon le lundi 18 janvier 2027 pour 1 adulte sans carte : prix, heure de départ et durée. Ne réserve rien.", "facts": 2},
+  {"id": "trip-one-car", "request": "Combien coûte une voiture économique prise à Avignon TGV le lundi 18 janvier 2027 à 12h et rendue à la gare de Toulon le dimanche 24 janvier 2027 à 12h ? Ne réserve rien.", "facts": 1},
+  {"id": "trip-marseille", "request": "Paris, un ami à Avignon, un autre à Marseille, du 18 au 24 janvier 2027, trains et voiture de location économique entre les deux. Compare les deux sens, et la voiture rendue sur place ou ramenée au départ : prix et durées. Ne réserve rien.", "facts": 9},
+  {"id": "hotels", "request": "Compare two hotels near Gare de Lyon and two in Montmartre in Paris, for 2 adults from 20 to 22 January 2027: total price, rating, and minutes by public transport to the Louvre. Recommend one. Do not book anything.", "facts": 12},
+  {"id": "phones", "request": "Compare the price of the iPhone 17, the Pixel 10 and the Galaxy S26 (cheapest storage, new) on two French online shops. Give a table and the best price for each. Do not buy anything.", "facts": 6},
+  {"id": "commute", "request": "From Gare Montparnasse to Porte de la Villette in Paris at 9 am on a weekday, compare metro, car and bicycle: minutes, distance and cost. Which one is best?", "facts": 7}
+]
