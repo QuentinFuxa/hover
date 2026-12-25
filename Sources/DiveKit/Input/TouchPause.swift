@@ -29,6 +29,10 @@ import AppKit
     var onChange: ((Bool) -> Void)?
     /// The user holds a button: they have not let go, even if nothing moves. A self-test sets its own.
     var holdsButton: () -> Bool = { NSEvent.pressedMouseButtons != 0 }
+    /// A password field has the focus. macOS hides its keys from Hover: the user types, and seems to have let go. A self-test sets its own.
+    var typesPassword: () -> Bool = { FieldText.awaitsPassword() }
+    /// How long a password field makes a pause last, at most: one left open does not block the task.
+    var passwordTime: TimeInterval = 60
 
     private weak var input: InputDriver?
     private(set) var paused = false {
@@ -42,6 +46,7 @@ import AppKit
     private(set) var count = 0
     private var excused = 0
     private var until: TimeInterval = 0
+    private var touchedAt: TimeInterval = 0
     private var answeredAt = -Double.infinity
 
     init(input: InputDriver, mode: Mode = .init(Preferences.touchPauses), quiet: TimeInterval = Preferences.touchResume) {
@@ -57,12 +62,17 @@ import AppKit
         // Just after a yes: the pointer leaves the button, and the click or the key that said it may still be on its way here.
         guard mode != .off, now - answeredAt > (moving ? 1 : 0.15) else { return false }
         count &+= 1
+        touchedAt = now
         until = now + quiet
         guard !paused else { return true }
         paused = true
         Task { [weak self] in
             while let self, self.paused {
-                let left = self.until - self.now
+                var left = self.until - self.now
+                if left <= 0, self.now - self.touchedAt < self.passwordTime, self.typesPassword() {
+                    left = min(self.quiet, 0.5)
+                    self.until = self.now + left  // once the field is closed, a moment more
+                }
                 if left <= 0, !self.holdsButton() { self.paused = false; return }
                 try? await Task.sleep(nanoseconds: UInt64(max(0.05, left) * 1e9))
             }
