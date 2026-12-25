@@ -166,6 +166,13 @@ struct PointerGuard {
         return nil
     }
 
+    /// A fact was found since: the same clicks again look for the next one (another city in the same form), they go round nothing.
+    mutating func progressed() {
+        actions.removeAll()
+        cyclesHeld = 0
+        blockedRepeats = 0
+    }
+
     /// The actions a stop is about: the loop `pointer` starts again, or `pointer` itself.
     func loop(_ pointer: PointerAction) -> [PointerAction] {
         Agent.cycle(pointer, actions).map { Array(actions.suffix($0)) } ?? [pointer]

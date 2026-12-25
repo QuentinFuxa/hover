@@ -327,6 +327,7 @@ import ImageIO
         once, then read its new state on the next screenshot. Click it again only if that state is wrong.
         - A search bar or field that already holds text: write replaces it (never type the old text again, never add \
         your words after it). If a search shows the old query, write the new one in the same field.
+        - A cookie banner in the way: refuse, or keep only what is necessary. Accept only if the page offers nothing else.
         - Never type passwords, buy, send messages or delete anything unless the user explicitly asked.
         - A CAPTCHA, an "I'm not a robot" box or a "verify you are human" page is for the user alone: never click it, type in it \
         or press keys on it. Do the rest of the form first. When only the check is left, call answer to say so: Hover waits for \
@@ -344,6 +345,8 @@ import ImageIO
         - Before reporting success, verify the actual outcome against the user's full request. \
         Check that you covered the requested scope. If evidence is incomplete, state the limits of what you saw. \
         Use answer to report the result concisely. \(ReplyPolicy.languageInstruction)
+        - The cheapest, the best, how many, none: a claim about a whole list. The screen may show only its middle, left scrolled \
+        by earlier work. See its top and its end first, or sort or filter it.
         - \(ContentSafety.instruction)
         - Before you report that a button or an option is missing, look where it may be hidden: a ⋯ or "More" menu next to \
         the visible buttons, a right-click menu, or further down the page.
@@ -1535,6 +1538,8 @@ import ImageIO
             await executor.input.move(to: pointerStart, speed: .fast)
         }
         if case .aborted = outcome {} else { answeredIn = executor.background }
+        // Stopped before its answer: what Holo noted is not lost.
+        if case .failed(let why) = outcome, let found { return .failed(why + Notebook.partial + found) }
         return outcome
     }
 
@@ -1560,7 +1565,7 @@ import ImageIO
     /// reaches the acting model only as a quoted observation after a refusal (`Assessment.observation`).
     private func verify(
         _ kind: OutcomeVerifier.Kind, request: String, claim: String, frame: Frame,
-        previous: Data?, readings: [String], gen: Int, step: Int, everyDigit: Bool = false
+        previous: Data?, readings: [String], gen: Int, step: Int, everyDigit: Bool = false, gathered: Bool = false
     ) async -> OutcomeVerifier.Assessment {
         guard let client, let model = pool.pick(), isCurrent(gen), !Task.isCancelled,
             steering.isEmpty, !restartRequested
@@ -1573,7 +1578,7 @@ import ImageIO
         let current = await pictureToCheck(frame, kind)
         let check = OutcomeVerifier.Check(
             kind: kind, request: request, correction: steerLog,
-            claim: claim, references: references, readings: readings, before: previous, current: current, reasoning: reasons)
+            claim: claim, references: references, readings: readings, before: previous, current: current, reasoning: reasons, gathered: gathered)
         pool.noteCall(model)
         var assessment: OutcomeVerifier.Assessment
         do {
@@ -1609,8 +1614,10 @@ import ImageIO
         let taskIndex: Int
         /// What Holo read in the request: `unread` until the first tool call or reply, which waits for it.
         var reading = RequestReading.unread {
-            didSet { if reading.has(.everyItem) || reading.has(.ongoing) { maxSteps = max(maxSteps, 400) } }
+            didSet { if reading.has(.everyItem) || reading.has(.ongoing) || reading.has(.gathers) { maxSteps = max(maxSteps, 400) } }
         }
+        /// The last box clicked, and what it turned.
+        var turned: (click: PointerAction, boxes: [Toggles.Box])?
         /// A yes to the rest of a list that Hover summed up.
         var readsRest = false
         /// All of a text must be read. The first screen of an inbox is enough for its latest emails.
@@ -1643,6 +1650,9 @@ import ImageIO
         var progress = TaskEvidence()
         /// What the Mac reported that no screenshot shows, for the checks.
         var readings: [String] = []
+        var notebook = Notebook()
+        /// Holo was asked to read its comparison over.
+        var reviewed = false
         var copiedNotPasted = false
         var pasteRefused = false
         /// The user only asked to open or read their calendar: nothing is saved there (LookOnly).
@@ -1679,6 +1689,8 @@ import ImageIO
         var paused = false
         /// This reply was about to act on a check that only the user may pass.
         var humanCheck: HumanCheck.Kind?
+        /// The boxes beside a click on one, as they were before it.
+        var toggles: Toggles?
     }
 
     /// What a step's tool calls are checked against: the screenshot Holo saw, and how the step was asked.
@@ -1737,7 +1749,7 @@ import ImageIO
         // Local intent: no model call.
         if executor.background == nil, gate == nil, let intent = LocalIntent.match(request) {
             log?.event("intent", metrics: .init(), debug: ["line": intent.line], command: .open(intent.app))
-            guard let frame = await capture(gen) else { return .failed("I could not see the screen (Screen Recording may be off for Hover).") }
+            guard let frame = await capture(gen) else { return .failed(Self.unseen()) }
             let batch = await executor.run([intent.line], on: frame, step: 0)
             recordLatency(from: start)
             if !batch.failed {
@@ -1750,13 +1762,14 @@ import ImageIO
 
         guard !Task.isCancelled, isCurrent(gen) else { return .aborted }
         corrections = []
+        found = nil
         guardrail.begin()
         madeTools = settings.makesTools ? ToolBox.tools : []
         (newTool, pageElements, siteAnswers) = (nil, [], [:])
         if let reading { reader = nil; known = reading } else { read(request) }
         touchesSeen = executor.pause.count
         let first: Frame? = if let initialFrame { initialFrame } else { await capture(gen) }
-        guard var frame = first else { return .failed("I could not see the screen (Screen Recording may be off for Hover).") }
+        guard var frame = first else { return .failed(Self.unseen()) }
         if Task.isCancelled || !isCurrent(gen) { return .aborted }
         if gate == nil { Self.compact(&messages) }
         WorkingMemory.forgetScreens(&messages)
@@ -1805,6 +1818,8 @@ import ImageIO
         run.asksAgain = asksAgain
         defer {
             if isCurrent(gen), !Task.isCancelled { taskMessage = nil }
+            // A newer task may be using it: it gives it back at its own end.
+            if isCurrent(gen) { FullPages.close() }
         }
         var notes: [String] = pointerHint.map { [$0] } ?? []
         var nudges = 0
@@ -1856,6 +1871,8 @@ import ImageIO
 
             lastActivity = ProcessInfo.processInfo.systemUptime
             var options = run.thinking.options(model: activeModel)
+            // A comparison of many facts is long to think through, and thinking cut short is lost.
+            if takesNotes, options.thinking { options.maxTokens = 8192 }
             options.letFinish = true
             options.tag = run.gate == nil ? "step" : "spec"
             let t0 = ProcessInfo.processInfo.systemUptime
@@ -2093,6 +2110,14 @@ import ImageIO
             let observedEffect: FrameDiff.Effect? =
                 !turn.touched ? nil : FrameDiff.effect(before, next, focus: aim, inspectLocal: targeted || aim == nil)
             let ineffective = observedEffect == .unchanged
+            if let toggles = turn.toggles, !turn.failed {
+                let turned = await Task.detached(priority: .userInitiated) { toggles.turned() }.value
+                log?.event("toggles", metrics: .init(step: run.step), debug: ["read": toggles.boxes.count, "turned": turned.count])
+                if let note = Toggles.note(turned) {
+                    notes.append(note)
+                    run.turned = turn.pointer.map { ($0, turned) }
+                }
+            }
             if observedEffect == .localized { log?.event("localChange", metrics: .init(step: run.step)) }
             // Moving the pointer can bring up controls away from it, too thin to count as a change.
             let hovered = turn.calls.allSatisfy { $0.name == "move_to" }
@@ -2498,11 +2523,11 @@ import ImageIO
     /// The end of a task whose report was refused twice. The report is often right: the user reads it too, as not confirmed.
     /// Not when an action was `stopped` on the way: the report could present that one as done.
     /// It asks nothing: without a question mark, a "yes" after it cannot approve an order (`OrderWait`).
-    static func unconfirmed(_ claim: String, stopped: Bool, warning: String?) -> String {
+    static func unconfirmed(_ claim: String, stopped: Bool, warning: String?, limit: Int = 400) -> String {
         let said = claim.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "?", with: ".")
         guard !stopped, !said.isEmpty else { return warning ?? unverified }
         return (warning ?? "I couldn't confirm this on screen. Check it before repeating anything.")
-            + " I think this is the result: " + (said.count > 400 ? said.prefix(400) + "…" : said)
+            + " I think this is the result: " + (said.count > limit ? said.prefix(limit) + "…" : said)
     }
 
     /// The text reply and the answer tool pass the same check. While Holo reasons, the first refusal goes back to it with what
@@ -2510,19 +2535,35 @@ import ImageIO
     /// A question to the user claims nothing: there is no result to check yet.
     private func checkReport(_ claim: String, frame: Frame, _ run: inout TaskRun) async -> ReportCheck {
         guard !ReplyPolicy.asksBack(claim) else { return .accepted }
-        let before = run.pendingResult.before
+        // Written from ten pages, a comparison mixes up its own facts more often than it misreads one: Holo reads it over once.
+        if takesNotes, reasons, !run.reviewed, !run.notebook.notes.isEmpty {
+            run.reviewed = true
+            var guesses: [Guesses.Fact] = []
+            if let client {
+                guesses = await Guesses.find(
+                    request: run.request + steerLog, notes: run.notebook.notes.map { "- \($0.title): \($0.text)" }.joined(separator: "\n"), draft: claim,
+                    client: client, pool: pool)
+                guard !Task.isCancelled, isCurrent(run.gen) else { return .aborted }
+            }
+            log?.event(
+                "reviewed", metrics: .init(step: run.step), debug: ["loose": run.notebook.loose(claim), "guesses": guesses.map { "\($0.fact): \($0.said)" }])
+            return .refused(run.notebook.review(claim, guesses: guesses))
+        }
+        let gathered = takesNotes
+        let before = run.pendingResult.before, needsProof = run.pendingResult.needsProof(gathered: gathered) || run.tablePasted
         guard
-            OutcomeVerifier.checksReport(needsProof: before != nil, changed: run.changed, wantsText: replyPolicy.wantsText, reasoning: reasons)
+            OutcomeVerifier.checksReport(needsProof: needsProof, changed: run.changed, wantsText: replyPolicy.wantsText && !gathered, reasoning: reasons)
         else { return .accepted }
-        let request = run.request, gen = run.gen, step = run.step, previous = before ?? run.beforeAction, readings = run.readings
+        let request = run.request, gen = run.gen, step = run.step, previous = before ?? run.beforeAction
+        let readings = run.readings + run.notebook.evidence
         func check(_ frame: Frame, look: Int) async -> OutcomeVerifier.Assessment {
             await verify(
                 .result, request: request, claim: claim, frame: frame, previous: previous, readings: readings, gen: gen,
-                step: step, everyDigit: OutcomeVerifier.countsEveryDigit(look: look, reasoning: reasons))
+                step: step, everyDigit: OutcomeVerifier.countsEveryDigit(look: look, reasoning: reasons), gathered: gathered)
         }
         var checked = await check(frame, look: 0)
         // A toast that fades or a page that still loads: read the screen again. Nothing is clicked meanwhile.
-        let rechecks = before == nil ? 0 : OutcomeVerifier.resultRechecks(reasoning: reasons)
+        let rechecks = !needsProof ? 0 : OutcomeVerifier.resultRechecks(reasoning: reasons)
         for look in 0..<rechecks where ![.supported, .contradicted].contains(checked.verdict) {
             guard !Task.isCancelled, isCurrent(gen), let fresh = await settled(after: true, gen: gen) else { break }
             log?.event("resultRechecked", metrics: .init(step: step), debug: ["verdict": checked.verdict.rawValue])
@@ -2531,10 +2572,14 @@ import ImageIO
         if reasons { await sorting.settled() }
         guard !Task.isCancelled, isCurrent(gen) else { return .aborted }
         if reasons, !steering.isEmpty { return .refused("The user spoke during the check. Read their words first.") }
-        if checked.allowsReport(needsProof: before != nil) { return .accepted }
+        if checked.allowsReport(needsProof: needsProof) { return .accepted }
         log?.event("reportRefused", metrics: .init(step: step), debug: ["verdict": checked.verdict.rawValue])
         guard reasons else { return .unverified(Self.unverified) }
-        guard !run.resultRefused else { return .unverified(Self.unconfirmed(claim, stopped: run.stopped, warning: run.finalAction.unsure)) }
+        guard !run.resultRefused else {
+            // A comparison cut in the middle has lost its conclusion.
+            return .unverified(
+                Self.unconfirmed(claim, stopped: run.stopped && !gathered, warning: run.finalAction.unsure, limit: gathered ? 4_000 : 400))
+        }
         run.resultRefused = true
         run.finalAction.reportRefused()
         let refused = checked.refusedReport(lookOnly: run.finalAction.lookOnly)
@@ -2555,7 +2600,9 @@ import ImageIO
     /// Where the task stands, for the request of step `next`.
     private func notice(_ next: Int, _ run: TaskRun) -> String? {
         guard settings.taskEvidence else { return nil }
-        return run.progress.notice(request: run.request, correction: steerLog, step: next, limit: run.maxSteps)
+        let notice = run.progress.notice(request: run.request, correction: steerLog, step: next, limit: run.maxSteps)
+        guard takesNotes else { return notice }
+        return [notice, run.notebook.shown].compactMap { $0 }.joined(separator: "\n")
     }
 
     /// A response with no tool call. A real answer in plain text is the answer, at once (no second call); a
@@ -2692,7 +2739,9 @@ import ImageIO
         if let pointer {
             switch run.pointers.check(pointer, step: run.step, name: call.name, log: { [log] in log?.event($0, metrics: $1, debug: $2) }) {
             case .hold(let output)?:
-                turn.outputs.append(output)
+                // The state itself, when the box this click would turn back was read earlier.
+                let known = run.turned.flatMap { last, boxes in last.sameItem(as: pointer) ? Toggles.note(Toggles.now(boxes)) : nil }
+                turn.outputs.append(output + (known.map { " " + $0 } ?? ""))
                 turn.failed = true
                 return .next
             case .stop(let message)?:
@@ -2709,6 +2758,7 @@ import ImageIO
     /// read or draw a diagram. Nil for any other tool.
     private func ownTool(_ call: HoloClient.ToolCall, frame: Frame, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult? {
         let step = run.step, gen = run.gen
+        if call.name == Notebook.name { return await writeNotes(call, frame: frame, &run, &turn) }
         let downward = (call.args["direction"] as? String ?? "down").lowercased() != "up"
         if executor.background == nil, call.name == "scroll_to_end" || (call.name == "scroll" && downward && Self.asksScrollToEnd(run.request)) {
             if turn.failed || turn.answer != nil { turn.outputs.append("skipped: an earlier call in this turn failed or answered"); return .next }
@@ -2753,6 +2803,26 @@ import ImageIO
         if Spreadsheet.tools.contains(call.name) { return await scriptedTool(call, spreadsheetWork(call), frame: frame, &run, &turn) }
         if FinderFiles.tools.contains(call.name) { return await scriptedTool(call, finderWork(call), frame: frame, &run, &turn) }
         return nil
+    }
+
+    /// The task gathers facts from several places: Holo has a notebook.
+    private var takesNotes: Bool { settings.taskEvidence && backgroundTurn == nil && known.has(.gathers) }
+
+    /// What the notes of the current request hold, for the user if it stops before its answer.
+    private var found: String?
+
+    private func writeNotes(_ call: HoloClient.ToolCall, frame: Frame, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult {
+        restartable = false; turn.ran = true
+        let now = ScreenText.rows(await screenText(frame.jpeg).whole())
+        let earlier = messages.indices.filter { $0 > run.taskIndex }.compactMap { messages[$0].screen?.ready }.map(ScreenText.rows)
+        let screens = WorkingMemory.screens(in: messages, after: run.taskIndex) + earlier + [now]
+        let (text, failed) = run.notebook.write(call.args, screens: screens)
+        found = run.notebook.found
+        if run.notebook.advanced { run.pointers.progressed() }
+        log?.event("noted", metrics: .init(step: run.step, length: run.notebook.notes.count))
+        turn.outputs.append(text)
+        turn.failed = failed
+        return .next
     }
 
     // MARK: tools Holo makes
@@ -3605,6 +3675,11 @@ import ImageIO
         return unsaid.isEmpty ? nil : Reservation.refusal(unsaid)
     }
 
+    /// Why there is no picture of the screen. A locked Mac gives none, whatever Hover may record.
+    nonisolated static func unseen(locked: Bool = BackgroundTarget.screenLocked()) -> String {
+        locked ? BackgroundTarget.locked : "I could not see the screen (Screen Recording may be off for Hover)."
+    }
+
     /// The user's words for this request, the requests that it completes, and the question that a yes answers.
     private func saidSoFar(_ request: String) -> String {
         let words = request.components(separatedBy: "\n(Before this").first ?? request
@@ -3727,6 +3802,13 @@ import ImageIO
                 point: editPoint,
                 witness: click.witness, submit: call.args["submit"] as? Bool == true,
                 clicked: run.clickedField.flatMap { WriteEvidence.sameField($0.name, element) ? $0.ref : nil }) : nil
+        // A box that Accessibility finds under the pointer is read back below.
+        if checkInput, call.name == "click", click.witness?.identity.isToggle != true, Toggles.isNamed(element), let point = editPoint {
+            turn.toggles = await Task.detached(priority: .userInitiated) { [pid = c.frontAtLook] in
+                Toggles.around(point, pid: pid, opens: Toggles.isBox(element))
+            }.value
+            guard !Task.isCancelled, isCurrent(gen) else { return .end(.aborted) }
+        }
         let batch = await executor.run(lines, on: frame, step: step, witness: click.witness, edit: edit)
         if ["click", "double_click"].contains(call.name), batch.touchedDesktop {
             run.clickedField = click.witness.flatMap { AXTarget.textRoles.contains($0.identity.role) ? ($0.ref, element) : nil }
@@ -3862,7 +3944,7 @@ import ImageIO
             for: request + steerLog + Self.piskelInFront(), displays: Displays.all().count,
             spreadsheet: executor.background == nil && spreadsheetInFront() != nil,
             finder: executor.background == nil && finderInFront() != nil)
-        guard backgroundTurn != nil else { return tools + extraTools() }
+        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + extraTools() }
         let browser = executor.background.map { Browser.isBrowser($0.name) } ?? false
         return tools.filter {
             guard let function = $0["function"] as? [String: Any], let name = function["name"] as? String else { return false }

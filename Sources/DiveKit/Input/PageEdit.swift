@@ -165,7 +165,7 @@ import Carbon.HIToolbox
     private static func look(_ pid: pid_t) -> (focus: Focus, role: String, frame: CGRect, url: String) {
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.045)
-        guard let focused = AXRead.node(root, kAXFocusedUIElementAttribute) else { return (.unreadable, "", .null, "") }
+        guard let focused = AXRead.node(root, kAXFocusedUIElementAttribute).map(FieldText.takesKeys) else { return (.unreadable, "", .null, "") }
         let role = AXRead.string(focused, kAXRoleAttribute), subrole = AXRead.string(focused, kAXSubroleAttribute)
         // The outermost page: an editor's own frame has no address of its own.
         var url = "", inPage = false, node: AXUIElement? = focused

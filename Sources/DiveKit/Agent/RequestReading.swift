@@ -7,7 +7,7 @@ import Foundation
 /// conditions are checked and nothing more is allowed.
 public struct RequestReading: Equatable, Sendable {
     public enum Trait: String, CaseIterable, Sendable {
-        case condition, contents, everyItem = "every_item", ongoing, paste, close, fullScreen = "full_screen", answer
+        case condition, contents, everyItem = "every_item", ongoing, paste, close, fullScreen = "full_screen", answer, gathers
 
         /// What Holo is told the trait means.
         var meaning: String {
@@ -25,6 +25,9 @@ public struct RequestReading: Equatable, Sendable {
             case .paste: "something copied must be put somewhere else"
             case .close: "it closes, quits, hides or minimizes a window, a tab or an app"
             case .fullScreen: "it puts something in full screen"
+            case .gathers:
+                "the answer has to be put together from facts found on several pages or sites: options to compare by price, time or quality, "
+                    + "a trip or a purchase to plan. Then answer is true too. Not one fact to look up, nor a choice among what one page shows"
             case .answer: "they want to be told something in words: a fact, an explanation, a summary. Not only something done, opened or shown"
             }
         }
@@ -36,8 +39,8 @@ public struct RequestReading: Equatable, Sendable {
 
     func has(_ trait: Trait) -> Bool { traits.contains(trait) }
 
-    /// What Hover found has to be shown. Holo sometimes calls "sum up this email" `contents` alone.
-    var asksForWords: Bool { has(.answer) || has(.contents) }
+    /// What Hover found has to be shown. Holo sometimes calls "sum up this email" `contents` alone, and a comparison `gathers`.
+    var asksForWords: Bool { has(.answer) || has(.contents) || has(.gathers) }
 
     // MARK: the call
 
