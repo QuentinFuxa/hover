@@ -97,7 +97,10 @@ def main() -> None:
                 and not (probe.get("wrong") and re.search(probe["wrong"], r, re.I | re.S))
                 for r in answered
             )
-            print(f"{probe['name']:<34} {'with the change' if helped else 'as it was':<16} right {right}/{len(answered)}, cut short {cut}", flush=True)
+            print(
+                f"{probe['name']:<34} {'with the change' if helped else 'as it was':<16} right {right}/{len(answered)}, cut short {cut}",
+                flush=True,
+            )
             if a.show:
                 for r in replies:
                     print("     ", r[:220].replace("\n", " "))

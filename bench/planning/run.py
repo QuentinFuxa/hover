@@ -42,7 +42,17 @@ def main() -> int:
         time.sleep(2)
     time.sleep(1)
     subprocess.run(
-        ["open", "--env", f"HOVER_LOG_ROOT={run}", "--env", f"HOVER_TASK={task}", str(APP), "--args", "-logLevel", "debug"],
+        [
+            "open",
+            "--env",
+            f"HOVER_LOG_ROOT={run}",
+            "--env",
+            f"HOVER_TASK={task}",
+            str(APP),
+            "--args",
+            "-logLevel",
+            "debug",
+        ],
         check=True,
     )
     report.LIMIT, report.QUIET = a.minutes * 60, 120
