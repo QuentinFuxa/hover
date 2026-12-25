@@ -291,6 +291,11 @@ import Foundation
             stopped(loop.check(at(102, 101, "Inbox"), step: 6, name: "click", log: log))?.contains("going round in circles") == true,
             "the loop again stops the task")
 
+        var form = PointerGuard()
+        for _ in 0..<2 { form.record(at(100, 100, "From")); form.record(at(400, 100, "Search")) }
+        form.progressed()
+        check(form.check(at(102, 101, "From"), step: 5, name: "click", log: log) == nil, "the same form for the next city, once a price is noted, is no loop")
+
         var tiles = PointerGuard()
         tiles.record(at(200, 300, "Photo tile"))
         tiles.record(at(600, 300, "Next"))

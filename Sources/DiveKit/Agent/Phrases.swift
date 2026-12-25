@@ -57,6 +57,9 @@ import Foundation
 
     nonisolated static func inFrench(_ english: String) -> String {
         if let exact = sentences[english] { return exact }
+        if let notes = english.range(of: Notebook.partial) {
+            return inFrench(String(english[..<notes.lowerBound])) + " Voici ce que j’avais trouvé :\n" + english[notes.upperBound...]
+        }
         for (pattern, french) in forms {
             guard let range = english.range(of: pattern, options: .regularExpression), range == english.startIndex..<english.endIndex else { continue }
             let out = english.replacingOccurrences(of: pattern, with: french, options: .regularExpression)
@@ -82,6 +85,7 @@ import Foundation
         "You took the mouse or the keyboard.": "Vous avez repris la souris ou le clavier.",
         "I could not see the screen (Screen Recording may be off for Hover).":
             "Je n’ai pas pu voir l’écran (l’enregistrement de l’écran est peut-être désactivé pour Hover).",
+        "The Mac is locked, so I stopped. Unlock it and ask again.": "Le Mac est verrouillé, je me suis arrêté. Déverrouillez-le et redemandez.",
         "Screen capture unavailable.": "La capture de l’écran n’est pas disponible.",
         "I kept scrolling through the same views without making progress.": "Je faisais défiler les mêmes pages sans avancer.",
         "I was going round in circles: the same action kept doing nothing on screen.": "Je tournais en rond : la même action ne changeait rien à l’écran.",
