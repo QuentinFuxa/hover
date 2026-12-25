@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon
 
 /// What is in the field the agent is about to type into.
 ///
@@ -50,6 +51,17 @@ public enum FieldText {
             string(field, kAXSubroleAttribute) != "AXSecureTextField"
         else { return nil }
         return field
+    }
+
+    /// A password is asked for: secure input is on, and its field has the focus, or macOS does not say what has it. Secure input
+    /// alone proves nothing: a terminal can keep it on all day.
+    @MainActor static func awaitsPassword() -> Bool {
+        guard IsSecureEventInputEnabled() else { return false }
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+            let element = focused, CFGetTypeID(element) == AXUIElementGetTypeID()
+        else { return true }
+        return string(element as! AXUIElement, kAXSubroleAttribute) == "AXSecureTextField"
     }
 
     /// The focused field holds several lines: return adds one, and submits nothing.

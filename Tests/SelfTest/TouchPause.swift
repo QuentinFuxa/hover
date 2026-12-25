@@ -93,6 +93,20 @@ import Foundation
         touch.holdsButton = { false }
         await touch.over()
         check(!touch.paused, "then it is released")
+        touch.typesPassword = { true }
+        touch.touched()
+        await pause(0.8)
+        check(touch.paused, "a password that is being typed is a hand that has not let go, though its keys are hidden")
+        touch.typesPassword = { false }
+        await touch.over()
+        check(!touch.paused, "once its field is closed the task goes on")
+        touch.typesPassword = { true }
+        touch.passwordTime = 0.5
+        touch.touched()
+        let asked = now()
+        await touch.over()
+        check(now() - asked < 2, "a password field left open does not block the task")
+        touch.typesPassword = { false }
         touch.touched()
         let waiting = Task { await touch.over() }
         let stopped = now()

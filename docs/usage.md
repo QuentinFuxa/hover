@@ -97,7 +97,7 @@ afterwards; it never ticks the box for you.
 
 Your hand pauses the task. Moving the pointer, scrolling, clicking or typing stops Hover at once: a drag is dropped where
 it is, a text stops where it is, no key or button stays down. The orb shows “Paused”. Two seconds after your last movement, Hover looks at the screen again and goes
-on. A question before a risky action is never answered by a pause. Press Esc twice to stop for good. A hand that rests
+on. While a password field has the focus it waits longer, up to a minute. A question before a risky action is never answered by a pause. Press Esc twice to stop for good. A hand that rests
 on the trackpad does not pause anything. Background work, which leaves you the pointer, does not pause.
 To have your input only delay the next action instead, run `defaults write io.holodive.agent touchPauses off` and start a new task.
 
