@@ -28,6 +28,7 @@ enum Quip {
         case "Centering": return "Défilement jusqu’à " + what
         case "Looking for": return "Recherche de " + what
         case "Copying": return "Copie de " + what
+        case "Watching": return "Attente de « " + what + " »"
         default: return nil
         }
     }
@@ -43,7 +44,7 @@ enum Quip {
     /// "Click · Dark mode" → "Clicking Dark mode", for the bar.
     @MainActor static func doing(_ caption: String) -> String {
         let parts = caption.components(separatedBy: " · ")
-        guard parts.count >= 2 else { return caption == "Wait" ? "Waiting" : caption }
+        guard parts.count >= 2 else { return caption == "Wait" ? "Waiting" : Phrases.shown(caption) }
         let verb = parts[0], what = parts.dropFirst().joined(separator: " · ")
         if Phrases.french, let french = inFrench(verb, what) { return french }
         switch verb {
@@ -57,6 +58,7 @@ enum Quip {
         case "Go to": return "Going to " + address(what)
         case "Scroll": return "Scrolling " + what
         case "Drag": return "Dragging " + what
+        case "Watching": return "Waiting for “" + what + "”"
         default: return caption
         }
     }

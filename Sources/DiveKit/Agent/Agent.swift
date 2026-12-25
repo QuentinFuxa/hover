@@ -2871,7 +2871,7 @@ import ImageIO
                 let met = eye.saw(pixels, at: now)
                 if eye.blind != blind {
                     blind = eye.blind
-                    emit(gen, .caption(blind ? "Leave a corner of the window visible, so that I can watch it" : "Watching"))
+                    emit(gen, .caption(blind ? Watch.hidden : "Watching"))
                 }
                 if met {
                     let said = watch.until == .still ? "What moved in the zone has stopped (after \(spent()))." : "The zone changed (after \(spent()))."

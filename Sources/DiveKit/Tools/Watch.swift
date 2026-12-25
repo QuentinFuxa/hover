@@ -93,6 +93,9 @@ struct Watch: Equatable {
         return Double(count) / Double(a.rgb.count)
     }
 
+    /// For the user.
+    static let hidden = "Leave a corner of the window visible, so that I can watch it"
+
     static func endedOtherwise(_ after: String) -> String {
         "The zone has stopped changing (after \(after)), without what you waited for. Look at the screen: it may say it in other words."
     }
