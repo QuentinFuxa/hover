@@ -193,6 +193,14 @@ public final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @un
         }
     }
 
+    /// A part of the latest picture (0 to 1000 of the display), for this Mac's own eye. Nil when nothing may be shown, as in `frame`.
+    /// `checked`: whether a hidden window came is looked at now; the caller does so a few times a second.
+    func pixels(_ zone: CGRect, checked: Bool, side: Int = Pixels.side) -> Pixels? {
+        let source = lock.withLock { latest }
+        if checked, exposed() { return nil }
+        return source.flatMap { Pixels($0, zone: zone, side: side) }
+    }
+
     /// Reuse a JPEG only for the same sample and display geometry. Never hold the
     /// capture lock while encoding or publish an old encode over a newer sample.
     public func frame() -> Frame? {
