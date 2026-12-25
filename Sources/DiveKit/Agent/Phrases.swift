@@ -68,6 +68,7 @@ import Foundation
     }
 
     private nonisolated static let sentences: [String: String] = [
+        "Watching": "Je surveille", Watch.hidden: "Laissez un coin de la fenêtre visible, pour que je puisse la surveiller",
         "Working": "Je m’en occupe", "Waiting for you": "J’ai besoin de vous", "Hearing you…": "Je vous écoute…", "talk to steer": "parlez pour me guider",
         "paused": "en pause", "Cancel": "Annuler", "Now": "Maintenant", "Paste": "Coller", "Run once": "Exécuter une fois",
         "Read this address?": "Lire cette adresse ?", "Allow": "Autoriser", "Keep this tool?": "Garder cet outil ?", "Keep": "Garder",

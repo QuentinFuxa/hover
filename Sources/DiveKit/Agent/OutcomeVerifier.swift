@@ -57,6 +57,7 @@ enum OutcomeVerifier {
         switch name {
         case "answer", "look_at_display", "point_at", "move_to", "wait",
             "scroll", "scroll_to_end", "center", "zoom", "read_diagram", "read_table", "list_files", "read_page", "read_tables", "find", "fetch_url",
+            "watch",
             "create_tool":  // each action of its code is checked by itself
             return false
         default:

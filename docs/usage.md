@@ -242,6 +242,15 @@ matching app. Leave private information out. Hover only saves notes that you ent
 
 See [the repeatable native and model checks](../bench/hybrid/README.md) for measurements and limits.
 
+## Waiting for something
+
+Ask Hover to do something when a download, an export or a build ends. It watches that part of the
+window on your Mac, for up to an hour, without calling Holo, and goes on when the text appears or the
+movement stops. You can work in another app meanwhile: Hover looks at the watched window by itself, even
+partly behind others or moved, and reads its text when it is done. Leave a corner of it visible: browsers and other apps stop
+drawing a window that is entirely covered, so nobody can tell what goes on in it. Hover then says so, and goes on
+when a corner shows again. The same goes for a window that is minimized or on another desktop. In a browser, keep the same tab in front.
+
 ## Multi-step requests and verification
 
 Each decision after the first receives a short task reminder with the remaining context,
