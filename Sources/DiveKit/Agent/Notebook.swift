@@ -27,7 +27,10 @@ struct Notebook: Sendable {
                 "items": [
                     "type": "object",
                     "properties": [
-                        "title": ["type": "string", "description": "What the note is about, e.g. an option and one of its facts. The same title again replaces the note"],
+                        "title": [
+                            "type": "string",
+                            "description": "What the note is about, e.g. an option and one of its facts. The same title again replaces the note",
+                        ],
                         "text": [
                             "type": "string",
                             "description": "The fact, with what it holds for (date, place, quantity, conditions) and the site. Empty removes the note",
@@ -39,7 +42,8 @@ struct Notebook: Sendable {
 
     static let guide =
         "This task needs facts from several places. Write with note the options to compare, each with all its parts in the order they "
-        + "happen, and the facts each part needs (the time and length of a drive between places too), then each fact as soon as you read it. A figure counts only for the date, place and conditions the user gave: check them on the screen that shows it. A "
+        + "happen, and the facts each part needs (the time and length of a drive between places too), then each fact as soon as you read it. A figure "
+        + "counts only for the date, place and conditions the user gave: check them on the screen that shows it. A "
         + "figure for others is an estimate, and must be called one. A site can apply conditions nobody gave: a discount card, an age, a "
         + "membership or a number of people kept in an account or left from an earlier search, often said in a banner. Set what the user "
         + "asked for before you read prices, or say in the note what they include. Note a price with the row it is on: the lowest price of a "
@@ -91,7 +95,9 @@ struct Notebook: Sendable {
         Self.guide
             + (notes.isEmpty
                 ? "\nYour notes: none yet."
-                : "\nYour notes:" + notes.map { "\n- \($0.title): \($0.text)" + ($0.unseen.isEmpty ? "" : " [not read on a screen: \($0.unseen.joined(separator: ", "))]") }.joined())
+                : "\nYour notes:"
+                    + notes.map { "\n- \($0.title): \($0.text)" + ($0.unseen.isEmpty ? "" : " [not read on a screen: \($0.unseen.joined(separator: ", "))]") }
+                    .joined())
     }
 
     /// The notes whose figures were all on a screen: evidence for the check of the answer.
@@ -111,7 +117,8 @@ struct Notebook: Sendable {
     /// Before the answer goes to the user.
     func review(_ claim: String, guesses: [Guesses.Fact] = []) -> String {
         let loose = loose(claim)
-        return "Not sent yet. " + (Guesses.note(guesses).map { $0 + " " } ?? "") + "Read your answer over once against your notes: each price is that of the very offer you name (same row, same "
+        return "Not sent yet. " + (Guesses.note(guesses).map { $0 + " " } ?? "")
+            + "Read your answer over once against your notes: each price is that of the very offer you name (same row, same "
             + "time), not the lowest of the day; every option is on the basis the user gave (dates, people, discount cards, class), or the "
             + "answer says which one is not; the sums are right; what you did not read is called an estimate, or left out; "
             + "what a page said about its prices (a card, an account or an age it applies) is in the answer."

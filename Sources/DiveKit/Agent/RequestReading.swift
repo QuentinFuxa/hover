@@ -7,7 +7,7 @@ import Foundation
 /// conditions are checked and nothing more is allowed.
 public struct RequestReading: Equatable, Sendable {
     public enum Trait: String, CaseIterable, Sendable {
-        case condition, contents, everyItem = "every_item", ongoing, paste, close, fullScreen = "full_screen", answer, gathers
+        case condition, contents, everyItem = "every_item", ongoing, paste, close, fullScreen = "full_screen", answer, gathers, live
 
         /// What Holo is told the trait means.
         var meaning: String {
@@ -28,6 +28,9 @@ public struct RequestReading: Equatable, Sendable {
             case .gathers:
                 "the answer has to be put together from facts found on several pages or sites: options to compare by price, time or quality, "
                     + "a trip or a purchase to plan. Then answer is true too. Not one fact to look up, nor a choice among what one page shows"
+            case .live:
+                "they must wait for something to end or to happen before the rest can be done or told (wait until, once it is done, as soon as, "
+                    + "tell me when). Not a video or music to play"
             case .answer: "they want to be told something in words: a fact, an explanation, a summary. Not only something done, opened or shown"
             }
         }

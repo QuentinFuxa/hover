@@ -1626,6 +1626,8 @@ import ImageIO
         var maxSteps: Int
         var thinking: ThinkingDecision
         var stuckSteps = 0
+        /// The last thing that was watched for, whether it happened, and the window it was in.
+        var watched: (watch: Watch, met: Bool, window: WatchedWindow?, step: Int)?
         var gate: Gate?
         var latencyStart: TimeInterval
         var sendKeys = SendRule.Keys()
@@ -2695,8 +2697,9 @@ import ImageIO
             }
             if (backgroundApp != nil && ["open_app", "go_to_url"].contains(call.name))
                 || (backgroundTurn != nil && !BackgroundRequest.permits(call.name, browser: Browser.isBrowser(target.name)))
-                || ["scroll_to_end", "copy_part", "copy_region", "copy_table", "draw_diagram", "read_diagram", "pixel_art", "look_at_display"].contains(
-                    call.name)
+                || [
+                    "scroll_to_end", "copy_part", "copy_region", "copy_table", "draw_diagram", "read_diagram", "pixel_art", "look_at_display", Watch.name,
+                ].contains(call.name)
                 || Spreadsheet.tools.contains(call.name) || FinderFiles.tools.contains(call.name) || MadeTool.own.contains(call.name)
                 || madeTools.contains(where: { $0.name == call.name })
             {
@@ -2704,6 +2707,10 @@ import ImageIO
                 turn.failed = true
                 return .next
             }
+        }
+        if let result = await liveTool(call, c, &run, &turn) {
+            if !turn.failed { turn.completed += 1 }
+            return result
         }
         if let result = await madeTool(call, c, &run, &turn) {
             if !turn.failed { turn.completed += 1 }
@@ -2835,6 +2842,125 @@ import ImageIO
     private var pageElements: [PageElement] = []
     /// What the user said about each site they had not named.
     private var siteAnswers: [String: Bool] = [:]
+
+    /// For what happens by itself.
+    private func liveTools() -> [[String: Any]] {
+        guard known.has(.live), executor.background == nil, settings.stream else { return [] }
+        return [Watch.schema]
+    }
+
+    /// Why a watch must end now. The user's hand does not count: they may use their Mac meanwhile.
+    private func endsLive(_ gen: Int) -> String? {
+        if Task.isCancelled || !isCurrent(gen) { return "the task was stopped" }
+        if !steering.isEmpty || executor.heldForVoice { return "the user just spoke" }
+        return nil
+    }
+
+    /// watch. Nil for any other.
+    private func liveTool(_ call: HoloClient.ToolCall, _ c: StepContext, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult? {
+        guard call.name == Watch.name else { return nil }
+        restartable = false; turn.ran = true
+        let started = ProcessInfo.processInfo.systemUptime
+        func refuse(_ why: String) -> CallResult { turn.outputs.append("✗ " + why); turn.failed = true; return .next }
+        guard let screen, screen.running, screen.displayID == c.frame.displayID else { return refuse("The screen cannot be followed now. Use wait.") }
+        if let hidden = HiddenWindows.front { return refuse("\(hidden) is hidden from you: nothing was done.") }
+        do {
+            let asked = try Watch(call.args), last = run.watched.flatMap { run.step - $0.step == 1 ? $0 : nil }
+            let watch = asked.follows(last?.met == true ? last?.watch : nil)
+            emit(run.gen, .caption("Watching" + (watch.text.isEmpty ? "" : " · " + watch.text.prefix(40))))
+            let window = watchedWindow(watch, last.map { ($0.watch, $0.window) }, c.frame)
+            let (said, met) = await follow(watch, in: window, on: screen, gen: run.gen)
+            guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+            run.watched = (watch, met, window, run.step)
+            touchesSeen = executor.pause.count  // they may use their Mac meanwhile
+            log?.event(
+                "watch", metrics: .init(step: run.step, ms: ms(since: started), ok: met), debug: ["until": watch.until.rawValue, "text": watch.text])
+            run.readings.append(said)
+            turn.outputs.append(said)
+            turn.needsFreshFrame = true
+            return .next
+        } catch {
+            guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+            return refuse((error as? InputError)?.message ?? "\(error)")
+        }
+    }
+
+    /// The window that `watch` is about: the one of the last watch while the user works in another app, since the screenshot shows that app.
+    private func watchedWindow(_ watch: Watch, _ last: (watch: Watch, window: WatchedWindow?)?, _ frame: Frame) -> WatchedWindow? {
+        if let last, let window = last.window, window.pid != observationPID, watch.anywhere || watch.near(last.watch) {
+            if watch.anywhere { window.widen() }
+            return window
+        }
+        let from = frame.point(watch.zone.minX, watch.zone.minY), to = frame.point(watch.zone.maxX, watch.zone.maxY)
+        return observationPID.flatMap { WatchedWindow(CGRect(x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y), of: $0) }
+    }
+
+    private func follow(_ watch: Watch, in window: WatchedWindow?, on screen: ScreenStream, gen: Int) async -> (said: String, met: Bool) {
+        let started = ProcessInfo.processInfo.systemUptime, app = window?.pid ?? observationPID
+        func spent() -> String {
+            let s = ProcessInfo.processInfo.systemUptime - started
+            return s < 90 ? "\(Int(s.rounded())) s" : String(format: "%.1f min", s / 60)
+        }
+        var eye = Watch.Eye(watch), readAt = 0.0, picture: CGImage?, blind = false
+        func lines(_ jpeg: Data, in zone: CGRect) async -> [String] {
+            let zone = zone.insetBy(dx: -5, dy: -5)
+            return await ClickGuard.aside {
+                (ScreenText.place(jpeg) ?? []).filter { zone.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }.map(\.text)
+            }
+        }
+        /// Holo sees the screen of someone at work elsewhere: it is told what the window says, and need not take the screen back.
+        func told(_ said: String) async -> String {
+            guard observationPID != app, let picture, let jpeg = ScreenCapture.encodeJPEG(picture) else { return said }
+            let all = await lines(jpeg, in: CGRect(x: 0, y: 0, width: 1000, height: 1000)).joined(separator: " | ")
+            return said + " The user now works in another app, which is what you see. The watched window is not in front; it says: “\(all.prefix(1500))”. "
+                + "If that is enough, answer. If it is still going, call watch again with the same zone. Do not bring the window back only to look at it."
+        }
+        while true {
+            if let why = endsLive(gen) { return ("Stopped watching after \(spent()): \(why).", false) }
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - started > watch.minutes * 60 {
+                return (await told("It did not happen in \(spent()). Look, then watch again if it is still going."), false)
+            }
+            // The user's hand in the watched app is not the zone's own doing.
+            let front = observationPID == app
+            var pixels: Pixels?
+            if front, executor.pause.paused {
+                // Not now.
+            } else if let window, !(front && watch.anywhere) {
+                switch await window.look() {
+                case .seen(let image): (picture, pixels) = (image, Pixels(image, zone: window.zone))
+                case .away: break
+                case .closed: return ("Stopped watching after \(spent()): the window was closed.", false)
+                }
+            } else if front {
+                picture = nil
+                pixels = screen.pixels(watch.zone, checked: true)
+            }
+            if let pixels {
+                (eye.aside, eye.covered) = (!front, !front && window?.covered == true)
+                let met = eye.saw(pixels, at: now)
+                if eye.blind != blind {
+                    blind = eye.blind
+                    emit(gen, .caption(blind ? Watch.hidden : "Watching"))
+                }
+                if met {
+                    let said = watch.until == .still ? "What moved in the zone has stopped (after \(spent()))." : "The zone changed (after \(spent()))."
+                    return (await told(said), true)
+                }
+                if watch.until == .text || watch.until == .gone, eye.changed, now - readAt >= 0.7,
+                    let jpeg = picture.map({ ScreenCapture.encodeJPEG($0) }) ?? screen.frame()?.jpeg
+                {
+                    readAt = now
+                    if eye.read(await lines(jpeg, in: picture == nil ? watch.zone : window?.zone ?? watch.zone)) {
+                        let said = "“\(watch.text.prefix(80))” " + (watch.until == .text ? "is on the screen" : "is gone") + " (after \(spent()))."
+                        return (await told(said), true)
+                    }
+                }
+                if eye.ended, watch.until == .text || watch.until == .gone { return (await told(Watch.endedOtherwise(spent())), false) }
+            }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+    }
 
     private func extraTools() -> [[String: Any]] {
         guard settings.makesTools, executor.background == nil else { return [] }
@@ -3944,7 +4070,7 @@ import ImageIO
             for: request + steerLog + Self.piskelInFront(), displays: Displays.all().count,
             spreadsheet: executor.background == nil && spreadsheetInFront() != nil,
             finder: executor.background == nil && finderInFront() != nil)
-        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + extraTools() }
+        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + liveTools() + extraTools() }
         let browser = executor.background.map { Browser.isBrowser($0.name) } ?? false
         return tools.filter {
             guard let function = $0["function"] as? [String: Any], let name = function["name"] as? String else { return false }

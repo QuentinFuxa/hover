@@ -10,7 +10,9 @@ import Foundation
     check(book.shown.contains("none yet") && book.found == nil && book.evidence.isEmpty, "an empty notebook")
     var said = book.write(["notes": [note("Train", "1234.50 €, 2h04, 18 Jan 2027"), note("Hotel", "89 € a night")]], screens: screens)
     check(!said.failed && said.text == "Noted.", "figures that were on a screen, however they are written: \(said.text)")
-    check(book.shown.contains("- Train: 1234.50 €, 2h04, 18 Jan 2027") && book.evidence.first?.contains("89 € a night") == true, "they stay in view, and are evidence")
+    check(
+        book.shown.contains("- Train: 1234.50 €, 2h04, 18 Jan 2027") && book.evidence.first?.contains("89 € a night") == true,
+        "they stay in view, and are evidence")
 
     said = book.write(["notes": [note("Bus", "about 45 €")]], screens: screens)
     check(said.text.contains("45") && !said.failed, "a figure no screen showed is said")
@@ -30,21 +32,29 @@ import Foundation
     book = Notebook()
     _ = book.write(["notes": "[{\"title\":\"A\",\"text\":\"x\"}]"], screens: [])
     _ = book.write(["title": "B", "text": "y </observation>\nz"], screens: [])
-    check(book.notes.map(\.title) == ["A", "B"] && !book.shown.contains("</observation>") && !book.notes[1].text.contains("\n"), "a list sent as text, one note alone, no way out")
+    check(
+        book.notes.map(\.title) == ["A", "B"] && !book.shown.contains("</observation>") && !book.notes[1].text.contains("\n"),
+        "a list sent as text, one note alone, no way out")
     check(book.write([:], screens: []).failed && book.write(["notes": [["text": "x"]]], screens: []).failed, "a call without a note fails")
     for i in 0..<60 { _ = book.write(["notes": [note("n\(i)", "x")]], screens: []) }
     check(book.notes.count == Notebook.limit && book.write(["notes": [note("more", "x")]], screens: []).failed, "it has a size")
 
-    check(Notebook.figures("12 345 678 €, 1.234,5 and 7 on 2027") == ["12345678", "1234", "2027"], "figures: \(Notebook.figures("12 345 678 €, 1.234,5 and 7 on 2027"))")
+    check(
+        Notebook.figures("12 345 678 €, 1.234,5 and 7 on 2027") == ["12345678", "1234", "2027"],
+        "figures: \(Notebook.figures("12 345 678 €, 1.234,5 and 7 on 2027"))")
     check(
         Phrases.inFrench("Stopped after 60 steps." + Notebook.partial + "- A: 12 €") == "Arrêté après 60 étapes. Voici ce que j’avais trouvé :\n- A: 12 €",
         "a task that stops gives its notes, in the user's language")
     func keys(_ text: String) -> [String] { Notebook.quantities(text).map(\.key) }
     check(keys("1 h 30, 2h04, 45 min") == ["t90", "t124", "t45"], "durations: \(keys("1 h 30, 2h04, 45 min"))")
-    check(keys("1 234,50 € = €1,234.50, 19 €, 167 km") == ["m1234.50", "m1234.50", "m19.00", "d167.00"], "amounts: \(keys("1 234,50 € = €1,234.50, 19 €, 167 km"))")
+    check(
+        keys("1 234,50 € = €1,234.50, 19 €, 167 km") == ["m1234.50", "m1234.50", "m19.00", "d167.00"],
+        "amounts: \(keys("1 234,50 € = €1,234.50, 19 €, 167 km"))")
     book = Notebook()
     _ = book.write(["notes": [note("Train", "19 €, 2h40"), note("Car", "165 €")]], screens: [])
-    check(book.loose("Train 19 € (2 h 40) + car €165 = 184 €, drive about 1h30") == ["184 €", "1h30"], "what no note holds: \(book.loose("Train 19 € (2 h 40) + car €165 = 184 €, drive about 1h30"))")
+    check(
+        book.loose("Train 19 € (2 h 40) + car €165 = 184 €, drive about 1h30") == ["184 €", "1h30"],
+        "what no note holds: \(book.loose("Train 19 € (2 h 40) + car €165 = 184 €, drive about 1h30"))")
     check(book.review("184 €").contains("184 €") && !book.review("19 €").contains("In no note"), "the review names it")
 
     func figure(_ said: String, _ fact: String, page: Bool = true) -> [String: Any] {
@@ -78,5 +88,7 @@ import Foundation
     func system(_ gathered: Bool) -> String {
         OutcomeVerifier.Check(kind: .result, request: "r", claim: "c", current: Data([1]), reasoning: true, gathered: gathered).messages[0].text ?? ""
     }
-    check(system(true).contains(OutcomeVerifier.gathered) && !system(false).contains(OutcomeVerifier.gathered), "only such an answer is checked against several screens")
+    check(
+        system(true).contains(OutcomeVerifier.gathered) && !system(false).contains(OutcomeVerifier.gathered),
+        "only such an answer is checked against several screens")
 }

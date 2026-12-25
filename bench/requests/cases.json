@@ -68,5 +68,15 @@
   {"lang": "en", "text": "Which of these emails is the most recent?", "traits": ["answer"]},
   {"lang": "en", "text": "What is the cheapest item on this page?", "traits": ["answer"]},
   {"lang": "de", "text": "Vergleiche drei Hotels in Berlin nach Preis, Bewertung und Lage und empfiehl mir eins", "traits": ["gathers", "answer"]},
-  {"lang": "es", "text": "Busca el alquiler de coche más barato entre tres agencias para el 12 de mayo", "traits": ["gathers", "answer"]}
+  {"lang": "es", "text": "Busca el alquiler de coche más barato entre tres agencias para el 12 de mayo", "traits": ["gathers", "answer"]},
+  {"lang": "en", "text": "Tell me when the download is finished", "traits": ["live"], "maybe": ["condition", "answer"]},
+  {"lang": "en", "text": "When the build is done, open the report", "traits": ["live"], "maybe": ["condition"]},
+  {"lang": "en", "text": "Play the next song", "traits": []},
+  {"lang": "en", "text": "Start the video", "traits": []},
+  {"lang": "fr", "text": "Préviens-moi dès que Paul répond", "traits": ["live"], "maybe": ["condition", "answer"]},
+  {"lang": "fr", "text": "Attends que l'export soit terminé puis ferme la fenêtre", "traits": ["live", "close"], "maybe": ["condition"]},
+  {"lang": "fr", "text": "Joue un coup au morpion", "traits": []},
+  {"lang": "es", "text": "Avísame cuando termine la descarga", "traits": ["live"], "maybe": ["condition", "answer"]},
+  {"lang": "de", "text": "Warte, bis der Upload fertig ist, und klicke dann auf Weiter", "traits": ["live"], "maybe": ["condition"]},
+  {"lang": "en", "text": "Order the pizza when you find a cheap one", "traits": ["condition"], "maybe": ["live"]}
 ]

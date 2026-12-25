@@ -180,6 +180,7 @@ import Foundation
     // Hover's own sentences follow the request.
     defer { Phrases.follow("Open the calendar") }
     Phrases.follow("Réserve une table pour ce soir")
+    check(Phrases.shown(Watch.hidden).hasPrefix("Laissez un coin"), "the user is told in French to leave a corner of the window visible")
     check(Phrases.shown("Waiting for you") == "J’ai besoin de vous" && Phrases.shown("Safari 26") == "Safari 26", "French after a request in French")
     check(
         Phrases.shown(.failed("Stopped after 60 steps."), for: nil) == .failed("Stopped after 60 steps.")

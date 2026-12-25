@@ -104,7 +104,9 @@ struct Toggles: @unchecked Sendable {
     /// For Holo, which reads a small square badly on a screenshot. Nil when nothing turned, or so much that no one box was clicked.
     static func note(_ turned: [Box]) -> String? {
         guard (1...3).contains(turned.count) else { return nil }
-        let said = turned.map { "“\($0.name.isEmpty ? "the box you clicked" : String($0.name.prefix(80)))” is now \($0.on ? "ON (checked)" : "OFF (not checked)")" }
+        let said = turned.map {
+            "“\($0.name.isEmpty ? "the box you clicked" : String($0.name.prefix(80)))” is now \($0.on ? "ON (checked)" : "OFF (not checked)")"
+        }
         return "Read from the page itself: " + said.joined(separator: ", ") + ". One more click would turn it back."
     }
 }

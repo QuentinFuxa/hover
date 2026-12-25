@@ -16,7 +16,8 @@ func toggleChecks() {
         "the words of a box")
     check(!["Search button", "Departure field", "Results list"].contains(where: Toggles.isNamed), "other controls are not read as boxes")
     check(
-        Toggles.isBox("Checkbox \"Return elsewhere\"") && !["12:00 option in the time picker", "Economy filter", "Switch account"].contains(where: Toggles.isBox),
+        Toggles.isBox("Checkbox \"Return elsewhere\"")
+            && !["12:00 option in the time picker", "Economy filter", "Switch account"].contains(where: Toggles.isBox),
         "only a real box is worth waiting for its state")
     check(!FullPages.open(ProcessInfo.processInfo.processIdentifier), "only a browser is asked for its full pages")
     check(Phrases.inFrench(Agent.unseen(locked: true)).contains("verrouillé"), "a locked Mac is said, not blamed on the permission")
