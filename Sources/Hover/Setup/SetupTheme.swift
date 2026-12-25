@@ -9,16 +9,16 @@ enum SetupTheme {
         Color(.sRGB, red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
     struct Palette {
-        let ground, panel, raised, ink, soft, faint, hairline, accent, onAccent, good, bad: Color
+        let ground, panel, raised, ink, soft, faint, hairline, accent, onAccent, good, bad, mark: Color
     }
     static let light = Palette(
         ground: rgb(0xE7E6E2), panel: rgb(0xF2F1EE), raised: rgb(0xFAFAF8), ink: rgb(0x0A0A0A),
         soft: rgb(0x55554F), faint: rgb(0x8A8A84), hairline: rgb(0xD3D2CC), accent: rgb(0x430693),
-        onAccent: .white, good: rgb(0x430693), bad: rgb(0x8A2A1F))
+        onAccent: .white, good: rgb(0x430693), bad: rgb(0x8A2A1F), mark: rgb(0x7C4AE8))
     static let dark = Palette(
         ground: rgb(0x141413), panel: rgb(0x1F1F1E), raised: rgb(0x2A2A28), ink: rgb(0xF2F1EE),
         soft: rgb(0xA9A8A2), faint: rgb(0x75746F), hairline: rgb(0x34342F), accent: rgb(0x9A5BEC),
-        onAccent: rgb(0x0A0A0A), good: rgb(0x9A5BEC), bad: rgb(0xE07A6B))
+        onAccent: rgb(0x0A0A0A), good: rgb(0x9A5BEC), bad: rgb(0xE07A6B), mark: rgb(0x9A6BF7))
 
     static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         NSFont(name: "Plus Jakarta Sans", size: size) != nil ? .custom("Plus Jakarta Sans", size: size).weight(weight) : .system(size: size, weight: weight)
@@ -178,20 +178,29 @@ struct StatusMark: View {
     }
 }
 
-/// Hover's cursor, the app's mark: Holo Work's arrow, black with a purple edge.
-struct HoloCursor: View {
+/// Hover's mark in the middle of a square.
+struct HoverMark: View {
+    @Environment(\.palette) private var p
     var size: CGFloat = 44
+    /// Drawn around it, where it passes over something as dark as itself.
+    var edge: Color?
+    private static let share: CGFloat = 0.66
+    /// Where the corner of the tip is in the square, 0 to 1.
+    static let tip: UnitPoint = {
+        let box = Mark(share).box
+        return UnitPoint(x: (1 - box.width) / 2, y: (1 - box.height) / 2)
+    }()
     var body: some View {
         Canvas { ctx, s in
-            let k = s.width / 26
-            var path = Path()
-            path.move(to: CGPoint(x: 6 * k, y: 5 * k))
-            path.addLine(to: CGPoint(x: 19.5 * k, y: 10.8 * k))
-            path.addLine(to: CGPoint(x: 13.4 * k, y: 13 * k))
-            path.addLine(to: CGPoint(x: 11 * k, y: 19 * k))
-            path.closeSubpath()
-            ctx.fill(path, with: .color(SetupTheme.rgb(0x0A0A0A)))
-            ctx.stroke(path, with: .color(SetupTheme.rgb(0x9A5BEC)), style: StrokeStyle(lineWidth: 1.5 * k, lineJoin: .round))
+            let mark = Mark(s.width * Self.share)
+            ctx.translateBy(x: s.width * Self.tip.x, y: s.height * Self.tip.y)
+            if let edge {
+                for path in [mark.tip, mark.ball] {
+                    ctx.stroke(Path(path), with: .color(edge), style: StrokeStyle(lineWidth: s.width * 0.09, lineJoin: .round))
+                }
+            }
+            ctx.fill(Path(mark.tip), with: .color(p.ink))
+            ctx.fill(Path(mark.ball), with: .color(p.mark))
         }
         .frame(width: size, height: size)
     }

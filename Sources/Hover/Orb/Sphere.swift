@@ -50,7 +50,9 @@ struct Sphere {
     }
     private struct Aim { var at: SIMD3<Double>; var light: Double; var size: Double }
 
-    static let count = 132
+    static let count = 40
+    /// The radius of a dot in front, the sphere's being 1.
+    static let dot = 0.125
     private static let golden = Double.pi * (3 - 5.0.squareRoot())
     private static let tilt = (cos: cos(0.38), sin: sin(0.38))
 
@@ -158,7 +160,7 @@ struct Sphere {
         case .planning:
             // The cloud settles into rows, then lets go.
             let k = Self.ramp(sin(t * 1.5), -0.35, 0.5)
-            height += ((((height + 1) * 4).rounded(.down) + 0.5) / 4 - 1 - height) * k
+            height += ((((height + 1) * 2).rounded(.down) + 0.5) / 2 - 1 - height) * k
             light += 0.22 * k
         case .thinking: turn += 0.55 * sin(t * 0.9) * height
         case .saving: height += ((((height + 1) * 2).rounded(.down) + 0.5) / 2 - 1 - height) * 0.75
@@ -193,9 +195,9 @@ struct Sphere {
             let k = bell(y - 0.85 * sin(t * 2.1), 0.2)
             reach = 0.84 + 0.06 * k; light += 0.16 + 0.14 * near + 0.8 * k * (0.35 + 0.65 * near); size += 0.5 * k
         case .reading:
-            let behind = (t * 62).truncatingRemainder(dividingBy: Double(Self.count) * 1.35) - Double(i)
+            let behind = (t * 19).truncatingRemainder(dividingBy: Double(Self.count) * 1.35) - Double(i)
             light += 0.2 + 0.16 * near
-            crest(behind > 0 ? exp(-behind / 9) : 0, reach: 0, light: 0.75, size: 0.5)
+            crest(behind > 0 ? exp(-behind / 2.7) : 0, reach: 0, light: 0.75, size: 0.5)
         case .working:
             var k = 0.0
             for j in 0..<3 {
@@ -218,7 +220,7 @@ struct Sphere {
             let out = hypot(x, y), wave = state == .done ? bell(out - age * 2.2, 0.22) : 0
             reach = 0.88 + 0.05 * wave
             light += (0.1 + 0.1 * near) * (z > 0.2 && out < 0.5 ? 0.3 : 1) + 0.7 * wave
-            size = 0.85
+            size = z > 0 && out < 0.62 ? 0.35 : 0.7
         }
         return Aim(at: SIMD3(x * reach, y * reach, z), light: min(1, max(0, light)), size: size)
     }
@@ -230,7 +232,7 @@ struct Sphere {
         let shake = state == .failed && !Motion.still ? 0.07 * exp(-age * 5) * sin(age * 46) : 0
         return Aim(
             at: SIMD3(p.x + shake, p.y, 0.9), light: 0.45 + 0.55 * drawn * (0.75 + 0.25 * breath),
-            size: 1.12 + 0.3 * drawn * (1 - Self.ramp(age, 0.5, 0.9)))
+            size: 0.92 + 0.3 * drawn * (1 - Self.ramp(age, 0.5, 0.9)))
     }
 
     private static func ramp(_ x: Double, _ a: Double, _ b: Double) -> Double {
@@ -241,36 +243,26 @@ struct Sphere {
     // MARK: signs
 
     private static let signs: [State: [SIMD3<Double>]] = [.done: tick, .failed: cross, .asking: mark]
-    private static let tick = stroke([[-0.4, 0], [-0.12, -0.28], [0.42, 0.32]], 20, gap: 0.05)
+    private static let tick = stroke([[-0.46, 0.02], [-0.14, -0.3], [0.48, 0.38]], 7)
     private static let cross: [SIMD3<Double>] = {
-        let down = stroke([[-0.31, 0.31], [0.31, -0.31]], 14, gap: 0.045)
-        let up = stroke([[-0.31, -0.31], [0.31, 0.31]], 14, gap: 0.045)
-        return down + up
+        let ways: [SIMD2<Double>] = [[1, 1], [1, -1], [-1, 1], [-1, -1]]
+        return [.zero] + [0.185, 0.37].flatMap { k in ways.map { SIMD3($0.x * k, $0.y * k, k / 0.37) } }
     }()
-    private static let mark: [SIMD3<Double>] = {
-        let stem: [SIMD2<Double>] = [[0, -0.12], [0, -0.2]]
-        let dot = (0..<5).map { (i: Int) -> SIMD3<Double> in
-            let a = Double(i) * 2 * Double.pi / 5
-            return SIMD3(cos(a) * 0.05, -0.42 + sin(a) * 0.05, 1)
-        }
-        return stroke(hook + stem, 20, gap: 0.03) + dot
-    }()
+    private static let mark: [SIMD3<Double>] = stroke(hook + [[0, -0.14]], 7) + [[0, -0.52, 1]]
     private static let hook: [SIMD2<Double>] = (0..<13).map { i in
         let a = Double.pi * 0.95 - Double(i) / 12 * Double.pi * 1.32
-        return [cos(a) * 0.27, 0.24 + sin(a) * 0.27]
+        return [cos(a) * 0.31, 0.316 + sin(a) * 0.31]
     }
 
-    /// Two rows of points evenly spread along a line.
-    private static func stroke(_ path: [SIMD2<Double>], _ count: Int, gap: Double) -> [SIMD3<Double>] {
+    /// Points evenly spread along a line, from one end to the other.
+    private static func stroke(_ path: [SIMD2<Double>], _ count: Int) -> [SIMD3<Double>] {
         let legs = zip(path, path.dropFirst()).map { simd_distance($0, $1) }, whole = legs.reduce(0, +)
-        return [-gap, gap].flatMap { across in
-            (0..<count).map { m in
-                let share = (Double(m) + 0.5) / Double(count)
-                var left = share * whole, leg = 0
-                while leg < legs.count - 1, left > legs[leg] { left -= legs[leg]; leg += 1 }
-                let p = path[leg] + (path[leg + 1] - path[leg]) * (left / legs[leg])
-                return SIMD3(p.x, p.y + across, share)
-            }
+        return (0..<count).map { m in
+            let share = Double(m) / Double(count - 1)
+            var left = share * whole, leg = 0
+            while leg < legs.count - 1, left > legs[leg] { left -= legs[leg]; leg += 1 }
+            let p = path[leg] + (path[leg + 1] - path[leg]) * (left / legs[leg])
+            return SIMD3(p.x, p.y, share)
         }
     }
 }
@@ -300,7 +292,7 @@ final class SphereView: NSView {
     private func image(scale: CGFloat) -> CGImage? {
         let side = Int(bounds.width * scale), radius = Double(radius * scale), middle = Double(side) / 2
         guard side > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        let dot = 0.05 * pow(18 / Double(self.radius), 0.22) * radius
+        let dot = Sphere.dot * radius
         // Blue, green, red, already multiplied by the opacity: the order the display takes without converting.
         var pixels = [SIMD4<Float>](repeating: .zero, count: side * side)
         for d in sphere.dots.sorted(by: { $0.at.z < $1.at.z }) {
@@ -308,8 +300,8 @@ final class SphereView: NSView {
             let shade = min(1, max(0, 0.42 + 0.3 * (d.at.x + d.at.y) + 0.45 * (d.light - 0.4)))
             let color = sphere.dark + (sphere.lit - sphere.dark) * shade
             let ink = SIMD4<Float>(Float(color.z), Float(color.y), Float(color.x), 1)
-            let alpha = Float(min(1, max(0, 0.07 + 0.3 * near + 0.85 * d.light * (0.45 + 0.55 * near))))
-            let r = max(0.1, dot * (0.55 + 0.55 * near) * d.size)
+            let alpha = Float(min(1, max(0, 0.12 + 0.6 * near * near.squareRoot() + 0.75 * d.light * (0.2 + 0.8 * near))))
+            let r = max(0.1, dot * (0.25 + 0.85 * near) * d.size)
             let x = middle + d.at.x * radius, y = middle - d.at.y * radius
             let left = max(0, Int(x - r - 1)), right = min(side - 1, Int(x + r + 1))
             let top = max(0, Int(y - r - 1)), bottom = min(side - 1, Int(y + r + 1))
@@ -317,8 +309,9 @@ final class SphereView: NSView {
             for row in top...bottom {
                 for column in left...right {
                     let dx = Double(column) + 0.5 - x, dy = Double(row) + 0.5 - y
-                    let covered = alpha * Float(min(1, max(0, r + 0.5 - (dx * dx + dy * dy).squareRoot())))
-                    if covered > 0 { pixels[row * side + column] = pixels[row * side + column] * (1 - covered) + ink * covered }
+                    let covered = Float(min(1, max(0, r + 0.5 - (dx * dx + dy * dy).squareRoot())))
+                    // A dot hides the ones behind it, even where it lets the glass through.
+                    if covered > 0 { pixels[row * side + column] = pixels[row * side + column] * (1 - covered) + ink * (alpha * covered) }
                 }
             }
         }

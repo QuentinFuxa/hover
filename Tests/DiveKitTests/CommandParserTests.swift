@@ -51,7 +51,7 @@ final class CommandParserTests: XCTestCase {
     }
     func testMotionDuration() {
         XCTAssertEqual(InputDriver.motionDuration(distance: 0), 0)
-        XCTAssertEqual(InputDriver.motionDuration(distance: 600), 0.25, accuracy: 0.001)  // ln(5)/ln(5) · 0.25
+        XCTAssertEqual(InputDriver.motionDuration(distance: 600), 0.375, accuracy: 0.001)  // ln(5)/ln(5) · 0.375
         XCTAssertLessThanOrEqual(InputDriver.motionDuration(distance: 100_000, rate: 100), 1.2)
     }
 }
@@ -131,7 +131,7 @@ final class GrammarTests: XCTestCase {
     }
 
     func testSpeedDurations() {
-        XCTAssertEqual(InputDriver.duration(distance: 600, speed: .fast), 0)
+        XCTAssertGreaterThan(InputDriver.duration(distance: 600, speed: .fast), 0.1)
         XCTAssertGreaterThan(InputDriver.duration(distance: 600, speed: .deliberate), InputDriver.duration(distance: 600, speed: .balanced))
         XCTAssertEqual(InputDriver.duration(distance: 400, speed: .pointsPerSecond(800)), 0.5, accuracy: 0.001)
     }

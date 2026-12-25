@@ -120,7 +120,7 @@ private final class HandView: LayerView {
     private let label = TagView(frame: .zero)
     /// The real arrow is ahead by less than a frame: the ring trails just enough to feel held by it.
     private let x = Spring(0, 0.12, 0.86), y = Spring(0, 0.12, 0.86)
-    private let on = Spring(0, 0.4, 0.7), give = Spring(1, 0.28, 0.5), says = Spring(0, 0.38, 0.72)
+    private let on = Spring(0, 0.4, 0.7), give = Spring(1, 0.28, 0.5), lean = Spring(0, 0.4, 0.6), says = Spring(0, 0.38, 0.72)
     private var visible = NSRect.zero
     /// Since the last press, and how long the tag still stays.
     private var pressed: CGFloat = 9, hold: CGFloat = 0
@@ -135,11 +135,17 @@ private final class HandView: LayerView {
             layer?.addSublayer(shape)
         }
         ring.fillColor = H.Pointer.edge.withAlphaComponent(0.16).cgColor
-        for (color, width) in [(H.Pointer.edge, H.Pointer.edgeWidth), (H.Pointer.body, H.Pointer.bodyWidth)] {
+        let mark = Mark(H.Pointer.size)
+        // Both edges first: together they fill the gap, and the mark reads on any background.
+        for (path, color, width) in [
+            (mark.tip, H.paper, 2 * H.Pointer.outline), (mark.ball, H.paper, 2 * H.Pointer.outline), (mark.tip, H.ink, 0), (mark.ball, H.Pointer.ball, 0),
+        ] {
             let shape = CAShapeLayer()
-            shape.path = H.Pointer.path()
+            shape.path = path
             shape.fillColor = color.cgColor; shape.strokeColor = color.cgColor
             shape.lineWidth = width; shape.lineJoin = .round
+            // The mark has y down.
+            shape.setAffineTransform(CGAffineTransform(scaleX: 1, y: -1))
             arrow.addSublayer(shape)
         }
         arrow.shadowOpacity = 0.35; arrow.shadowRadius = 3; arrow.shadowOffset = CGSize(width: 0, height: -4)
@@ -172,7 +178,9 @@ private final class HandView: LayerView {
     func tick(_ dt: CGFloat) -> Bool {
         pressed += dt
         if hold > 0 { hold -= dt; if hold <= 0 { says.to = 0 } }
-        let moving = Motion.step([x, y, on, give, says], dt)
+        // The arrow hangs from its tip: its body stays behind for a moment.
+        lean.to = -0.24 * Motion.pace(x.v, half: 1500)
+        let moving = Motion.step([x, y, on, give, lean, says], dt)
         let seen = on.x.clamped(0, 1), size = max(0.01, on.x * give.x)
 
         // It stretches along its way.
@@ -183,7 +191,8 @@ private final class HandView: LayerView {
         shape = CATransform3DScale(shape, size * (1 + stretch), size * (1 - stretch * 0.6), 1)
         if stretch > 0.01 { shape = CATransform3DRotate(shape, -way, 0, 0, 1) }
         ring.transform = shape; ring.opacity = Float(seen)
-        arrow.transform = CATransform3DScale(CATransform3DMakeTranslation(x.x, y.x, 0), size, size, 1); arrow.opacity = Float(seen)
+        arrow.transform = CATransform3DScale(CATransform3DRotate(CATransform3DMakeTranslation(x.x, y.x, 0), lean.x, 0, 0, 1), size, size, 1)
+        arrow.opacity = Float(seen)
 
         let k = (pressed / 0.6).clamped(0, 1), out = 1 - pow(1 - k, 3)
         wave.transform = CATransform3DScale(CATransform3DMakeTranslation(x.x, y.x, 0), 0.6 + 1.5 * out, 0.6 + 1.5 * out, 1)

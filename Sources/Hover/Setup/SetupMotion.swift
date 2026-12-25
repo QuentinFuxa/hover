@@ -1,3 +1,4 @@
+import DiveKit
 import SwiftUI
 
 // Motion for the setup window, ported with restraint from component libraries the team likes:
@@ -82,10 +83,11 @@ struct BorderBeam: ViewModifier {
 }
 extension View { func borderBeam(_ radius: CGFloat = 10) -> some View { modifier(BorderBeam(radius: radius)) } }
 
-/// The H cursor, alive: on the welcome screen the logo itself hovers in place, then every few seconds
+/// Hover's cursor, alive: on the welcome screen the logo itself hovers in place, then every few seconds
 /// shrinks to pointer size, glides to the button, presses it with a spark (React Bits' Click Spark) and
 /// flies home. It never clicks for real.
 struct AgentCursor: View {
+    @Environment(\.palette) private var p
     /// Where the logo rests, and the button it visits, in this view's coordinates.
     let home: CGRect
     let target: CGRect
@@ -101,10 +103,10 @@ struct AgentCursor: View {
             ZStack(alignment: .topLeading) {
                 Spark(progress: f.spark).position(f.press)
                 // Drawn at logo size and scaled about its tip, so the tip sits exactly on the point.
-                HoloCursor(size: Self.logo)
-                    .scaleEffect(f.size / Self.logo, anchor: UnitPoint(x: 6.0 / 26, y: 5.0 / 26))
-                    .rotationEffect(.degrees(f.tilt), anchor: UnitPoint(x: 6.0 / 26, y: 5.0 / 26))
-                    .position(x: f.tip.x + Self.logo * (0.5 - 6.0 / 26), y: f.tip.y + Self.logo * (0.5 - 5.0 / 26))
+                HoverMark(size: Self.logo, edge: p.ground)
+                    .scaleEffect(f.size / Self.logo, anchor: HoverMark.tip)
+                    .rotationEffect(.degrees(f.tilt), anchor: HoverMark.tip)
+                    .position(x: f.tip.x + Self.logo * (0.5 - HoverMark.tip.x), y: f.tip.y + Self.logo * (0.5 - HoverMark.tip.y))
             }
         }
         .allowsHitTesting(false)
@@ -114,35 +116,30 @@ struct AgentCursor: View {
 
     func frame(at t: Double) -> Frame {
         // The tip's resting place: the logo's own tip inside its 56-pt box.
-        let rest = CGPoint(x: home.minX + Self.logo * 6 / 26, y: home.minY + Self.logo * 5 / 26)
+        let rest = CGPoint(x: home.minX + Self.logo * HoverMark.tip.x, y: home.minY + Self.logo * HoverMark.tip.y)
         let press = CGPoint(x: target.maxX - 24, y: target.midY + 3)
         func hover(_ t: Double) -> CGPoint {
             CGPoint(x: rest.x + 3 * sin(t * 1.7), y: rest.y + 4 * sin(t * 2.1 + 0.6))
         }
-        func lerp(_ a: CGPoint, _ b: CGPoint, _ k: Double) -> CGPoint {
-            CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)
-        }
-        // A slight arc on the way, as a hand moves.
-        func arc(_ a: CGPoint, _ b: CGPoint, _ k: Double, bend: CGFloat) -> CGPoint {
-            let p = lerp(a, b, k)
-            return CGPoint(x: p.x + bend * CGFloat(sin(k * .pi)), y: p.y)
-        }
+        // The curves of Hover's real pointer, wider: the way back follows from the way there.
+        let there = PointerPath(from: hover(3.2), to: press, bow: 0.4)
+        let back = PointerPath(from: press, to: hover(5.9), heading: there.heading, bow: 0.4)
         let idleTilt = { (t: Double) in 2.5 * sin(t * 1.3) }
         switch t {
         case ..<3.2:
             return Frame(tip: hover(t), size: Self.logo, tilt: idleTilt(t), spark: 0, press: press)
         case ..<4.2:
-            let k = houseEase(t - 3.2)
+            let k = PointerPath.ease(t - 3.2)
             let size = Self.logo + (Self.pointer - Self.logo) * CGFloat(min(1, k * 1.6))
-            return Frame(tip: arc(hover(3.2), press, k, bend: 46), size: size, tilt: idleTilt(3.2) * (1 - k), spark: 0, press: press)
+            return Frame(tip: there.point(k), size: size, tilt: idleTilt(3.2) * (1 - k), spark: 0, press: press)
         case ..<4.65:
             let k = (t - 4.2) / 0.45
             let size = Self.pointer * (1 - 0.14 * CGFloat(sin(min(1, k * 2) * .pi)))  // a press: down and back up
             return Frame(tip: press, size: size, tilt: 0, spark: k, press: press)
         case ..<5.9:
-            let k = houseEase((t - 4.65) / 1.25)
+            let k = PointerPath.ease((t - 4.65) / 1.25)
             let size = Self.pointer + (Self.logo - Self.pointer) * CGFloat(k)
-            return Frame(tip: arc(press, hover(5.9), k, bend: -30), size: size, tilt: idleTilt(5.9) * k, spark: 0, press: press)
+            return Frame(tip: back.point(k), size: size, tilt: idleTilt(5.9) * k, spark: 0, press: press)
         default:
             return Frame(tip: hover(t), size: Self.logo, tilt: idleTilt(t), spark: 0, press: press)
         }

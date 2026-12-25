@@ -22,7 +22,7 @@
    is **Open Hover**: type with ⌃⌘H until Hover says that you can talk.
 
 Return to **Hover → Settings…** with **⌘,** to review permissions, keys and shortcuts.
-From any app, click Hover’s arrow at the right of the menu bar to open the **Vault** or **Settings**, type or talk.
+From any app, click Hover’s icon at the right of the menu bar to open the **Vault** or **Settings**, type or talk.
 If the orb asks you to sign in, click it to open **Vault**.
 
 ### Managing your H connection
@@ -52,7 +52,7 @@ Hover's permissions and moves the app to the Trash. If you only drag Hover to th
 Hover updates itself. It asks GitHub for the latest version when it opens, then once a day, and downloads it in the background.
 Without an answer, it tries again an hour later.
 The new version is installed when you quit Hover. To have it at once, choose **Restart to Update** in the Hover menu, under
-Hover’s arrow in the menu bar, or in **Settings… → Permissions**. Hover never restarts on its own.
+Hover’s icon in the menu bar, or in **Settings… → Permissions**. Hover never restarts on its own.
 
 **Check for Updates…**, in the same menus, asks right away. To stop the daily check and the downloads, turn off
 **Automatic updates** in **Settings… → Permissions**.
@@ -81,7 +81,7 @@ the trackpad, the mouse or the keys, or “Waiting for you” when Hover has ask
 answer. With the microphone off, the text field opens again once the question is written: type your answer and press Return. If you have typed or clicked in another app since your request,
 the field leaves the keyboard there: click it or press ⌃⌘H to answer. **Hover → Show Live Captions** shows each word heard and each step instead.
 
-Click the orb to see the request in progress and the ones before it, or to quit Hover; click elsewhere or press Esc to fold it. Right-click it for the menu of the menu bar’s arrow. Correct a running task by saying “No, the other window”
+Click the orb to see the request in progress and the ones before it, or to quit Hover; click elsewhere or press Esc to fold it. Right-click it for the menu of the menu bar icon. Correct a running task by saying “No, the other window”
 or say “Stop” to cancel. Ask a question such as “Where are you at?” and the answer shows under the orb while the task
 carries on. Moving the pointer, scrolling, clicking or typing pauses it (below). Check the result before retrying an edit.
 

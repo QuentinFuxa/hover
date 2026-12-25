@@ -3,7 +3,7 @@ import CoreText
 import QuartzCore
 
 /// H brand (September 2026 charter): five neutrals, Iris as the only accent, Plus Jakarta Sans
-/// for words and Fira Code for measures. The agent's pointer is Holo Work's.
+/// for words and Fira Code for measures.
 enum H {
     static func hex(_ v: UInt32, _ a: CGFloat = 1) -> NSColor {
         NSColor(
@@ -23,28 +23,14 @@ enum H {
     /// Something failed.
     static let alarm = hex(0xFA8C8C)
 
-    /// Holo Work's agent pointer: a black rounded arrow with a purple edge.
+    /// The ring around the agent's pointer, and Hover's own pointer: the mark in black and Iris, with a white edge to show on
+    /// any background.
     enum Pointer {
         static let edge = hex(0xB48CF5)
-        static let body = hex(0x111114)
+        static let ball = hex(0x7C4AE8)
         /// The microphone while it hears the user.
         static let spark = hex(0x7C3AED)
-        /// "M6 5 L19.5 10.8 L13.4 13 L11 19 Z" in a 26-unit box (y down), drawn at 32 pt.
-        static let scale: CGFloat = 32.0 / 26.0
-        static let tip = CGPoint(x: 6, y: 5)
-        /// The arrow in points with its tip at (0, 0), y up (AppKit).
-        static func path() -> CGPath {
-            let pts = [(6.0, 5.0), (19.5, 10.8), (13.4, 13.0), (11.0, 19.0)]
-            let p = CGMutablePath()
-            for (i, (x, y)) in pts.enumerated() {
-                let q = CGPoint(x: (x - tip.x) * scale, y: -(y - tip.y) * scale)
-                if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
-            }
-            p.closeSubpath()
-            return p
-        }
-        static let edgeWidth: CGFloat = 5.2 * scale
-        static let bodyWidth: CGFloat = 2.6 * scale
+        static let size: CGFloat = 25, outline: CGFloat = 1.4
     }
 
     /// cubic-bezier(.23, 1, .32, 1): the house ease for every transition.
@@ -75,6 +61,35 @@ enum H {
         ])
         guard let font = NSFont(descriptor: desc, size: size), font.familyName == family else { return nil }
         return font
+    }
+}
+
+/// Hover's mark: the tip of a cursor and, after an even gap, a ball in place of its stem.
+struct Mark {
+    /// `box`: the mark's own, the corner of the tip at the origin and y down.
+    let tip: CGPath, ball: CGPath, box: CGSize
+
+    /// `size`: its longer side.
+    init(_ size: CGFloat) {
+        let half = 26 * CGFloat.pi / 180, lean = 57 * CGFloat.pi / 180
+        let length: CGFloat = 66, stem: CGFloat = 70, radius: CGFloat = 19, gap: CGFloat = 5.5, round: CGFloat = 7.5
+        let wing = length * tan(half), notch = radius + gap + round / 2
+        let from = atan2(-sqrt(notch * notch - (stem - length) * (stem - length)), length - stem)
+        let sharp = CGMutablePath()
+        sharp.move(to: .zero)
+        sharp.addLine(to: CGPoint(x: length, y: -wing))
+        sharp.addArc(center: CGPoint(x: stem, y: 0), radius: notch, startAngle: from, endAngle: -from, clockwise: true)
+        sharp.addLine(to: CGPoint(x: length, y: wing))
+        sharp.closeSubpath()
+        let soft = sharp.union(sharp.copy(strokingWithWidth: round, lineCap: .round, lineJoin: .round, miterLimit: 1))
+        let circle = CGPath(ellipseIn: CGRect(x: stem - radius, y: -radius, width: 2 * radius, height: 2 * radius), transform: nil)
+        var turn = CGAffineTransform(rotationAngle: lean)
+        let whole = [soft, circle].map { $0.copy(using: &turn)!.boundingBoxOfPath }.reduce(CGRect.null) { $0.union($1) }
+        let k = size / max(whole.width, whole.height)
+        var place = turn.concatenating(CGAffineTransform(translationX: -whole.minX, y: -whole.minY)).concatenating(CGAffineTransform(scaleX: k, y: k))
+        tip = soft.copy(using: &place)!
+        ball = circle.copy(using: &place)!
+        box = CGSize(width: whole.width * k, height: whole.height * k)
     }
 }
 

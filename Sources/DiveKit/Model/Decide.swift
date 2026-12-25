@@ -155,10 +155,11 @@ public enum Decide {
         }
         q += "\nJust heard: \u{201C}\(text)\u{201D}"
         q +=
-            "\nIs this for the assistant? Orders, questions, corrections and answers are, and so is small talk that would suit an AI "
-            + "(\u{201C}what are you?\u{201D}, \u{201C}do you like jazz?\u{201D}, \u{201C}tell me something funny\u{201D}). Social talk, plans, "
-            + "opinions, questions for a person (\u{201C}where do we eat?\u{201D}, \u{201C}can you send me the doc?\u{201D} said to a "
-            + "colleague) and talk on a call are not."
+            "\nIs this for the assistant? Orders, corrections, answers and questions are, when the Mac, the screen, the web or general "
+            + "knowledge can answer them. So are small talk that would suit an AI (\u{201C}what are you?\u{201D}, \u{201C}do you like jazz?\u{201D}, "
+            + "\u{201C}tell me something funny\u{201D}) and asking its opinion of what is on screen. Social talk, plans, opinions, talk on a call or to an "
+            + "audience, and questions about people around the user or what they did, saw or think (\u{201C}where do we eat?\u{201D}, "
+            + "\u{201C}are you hungry?\u{201D}, \u{201C}can you send me the doc?\u{201D} said to a colleague) are not."
         return q
     }
 }
