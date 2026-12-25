@@ -333,7 +333,7 @@ public enum InkEvent: Sendable {
 
     /// Hover's last click in a page, for text that no readable field takes. Forgotten as soon as
     /// something else can have moved the focus: an address, a shortcut, a button, the user.
-    private var pageClick: PageEdit.Click?
+    private var pageClick: PageEdit.Click? { didSet { FieldText.clicked = pageClick?.point } }
     /// The last text typed that could not be read back.
     private var lastUnread: String?
     private func trackPage(_ command: Command, witness: ClickWitness?) {
