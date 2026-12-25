@@ -41,6 +41,8 @@ await noInputChecks()
 // One function per area, in this order: each file holds an area's checks.
 await modelPoolChecks()
 await madeToolChecks()
+localEyeChecks()
+await reflexChecks()
 watchChecks()
 await vaultStorageChecks()
 await serverChecks()

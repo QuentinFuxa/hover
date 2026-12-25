@@ -238,6 +238,20 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
         }
     }
 
+    /// Lets go of one key that `hold` pressed.
+    func release(_ name: String) {
+        guard let code = heldKeys.removeValue(forKey: name) else { return }
+        post(CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false))
+    }
+
+    /// A key down and up as fast as a page still sees it, without `press`'s time for an app to follow.
+    func tap(_ name: String) async throws {
+        try mayGoOn()
+        try hold(name)
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        release(name)
+    }
+
     /// The modifiers held down now, by name.
     var heldNames: [String] { Array(heldModifiers.keys) }
 

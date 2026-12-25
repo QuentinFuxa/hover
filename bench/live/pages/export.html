@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8"><title>Export</title><link rel="stylesheet" href="page.css">
+<header>Studio · Exports <span id="clock" style="float:right;font-weight:400"></span></header>
+<main><h2>Summer film.mov</h2><div style="background:#e5e7eb;height:14px;border-radius:7px"><div id="fill" style="background:#2563eb;height:14px;border-radius:7px;width:0"></div></div>
+<p id="state">Rendering 0%</p><p id="code" style="font-size:20px"></p></main>
+<script>
+const bench = window.bench = { total: 0, doneAt: null }, start = performance.now(), length = 40000; let part = 0;
+setInterval(() => { clock.textContent = new Date().toLocaleTimeString(); }, 1000);
+setInterval(() => {
+  const t = performance.now() - start; if (Math.random() < .3) part = Math.min(99, t / length * 100 | 0);
+  if (t >= length && !bench.doneAt) { bench.doneAt = t; part = 100; }
+  fill.style.width = part + '%'; state.textContent = bench.doneAt ? 'Export complete' : 'Rendering ' + part + '%'; if (bench.doneAt) code.textContent = 'File code: QX-4182';
+}, 500);
+</script>

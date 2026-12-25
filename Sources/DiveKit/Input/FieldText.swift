@@ -52,6 +52,15 @@ public enum FieldText {
         return field
     }
 
+    /// What has the focus, if macOS says so.
+    @MainActor static func focusedRole() -> String? {
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+            let element = focused, CFGetTypeID(element) == AXUIElementGetTypeID()
+        else { return nil }
+        return string(element as! AXUIElement, kAXRoleAttribute)
+    }
+
     /// The focused field holds several lines: return adds one, and submits nothing.
     @MainActor static func multiline() -> Bool { focusedField().flatMap { string($0, kAXRoleAttribute) } == kAXTextAreaRole }
 

@@ -67,6 +67,10 @@ import Foundation
             decide(0, mode: "task").enabled && !ThinkingDecision.choose(mode: "task", adaptive: true, strategy: false, first: true).enabled
                 && ThinkingDecision.choose(mode: "task", adaptive: true, strategy: true, first: true).enabled,
             "task mode reasons at every step but the first, so the first action stays fast, unless the user asked to think")
+        check(
+            ThinkingDecision.choose(mode: "task", adaptive: true, strategy: true, failed: true, movesOn: true) == .live
+                && ThinkingDecision.choose(mode: "on", adaptive: true, strategy: false, movesOn: true).enabled,
+            "a screen that goes on by itself is answered at once, unless the user wants every step reasoned")
         func first(_ request: String, mode: String = "task") -> ThinkingDecision {
             ThinkingDecision.choose(mode: mode, adaptive: true, strategy: false, request: request, first: true)
         }

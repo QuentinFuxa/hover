@@ -26,8 +26,9 @@ public struct RequestReading: Equatable, Sendable {
             case .close: "it closes, quits, hides or minimizes a window, a tab or an app"
             case .fullScreen: "it puts something in full screen"
             case .live:
-                "they must wait for something to end or to happen before the rest can be done or told (wait until, once it is done, as soon as, "
-                    + "tell me when). Not a video or music to play"
+                "it cannot be done by acting on a screen that stands still: something moves by itself and they must react in time (follow it, line up "
+                    + "with it, avoid it, a game that goes on without them), or they must wait for something to end or to happen first (wait until, once it is done, as soon as, tell me when). "
+                    + "Not a video or music to play, nor a game that waits for each move"
             case .answer: "they want to be told something in words: a fact, an explanation, a summary. Not only something done, opened or shown"
             }
         }

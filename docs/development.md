@@ -177,6 +177,34 @@ A recording holds screenshots: do not commit one.
 Whether Holo writes a tool when it should, and whether its code works. The prompt, the tools and the sandbox are the real ones; the pages,
 sheets and sites are made up, so nothing on the Mac is touched. Calls are spaced for a key limited to 30 requests a minute.
 
+### Things that move by themselves
+
+```bash
+export HOLO_API_KEY=your-key
+bench/live/run.sh all             # snake, pong, runner, gauge, export
+bench/live/run.sh snake --without # the same, without reflex and watch
+```
+
+Real Holo and the real `LocalEye`, `Reflex` and `Watch`, in front of the pages of `bench/live/pages`, in a Chrome without a
+window. The agent loop is a small copy, so this does not test the app itself: focus, permissions, the screen stream.
+
+45 s a run, `holo4-27b`, 25 December 2026. "With" is the present code, with the reasoning of the app (`thinking task`) and the page at
+the size it has on a laptop; `--fast` turns the reasoning off:
+
+| What it takes | Page | With | Without (3 runs) |
+|---|---|---|---|
+| Line up with a moving target | `pong` | 14 of 14 (3 runs) | 0 of 36 or 37 |
+| Avoid what comes | `runner` | 33 obstacles in a row (3 runs) | 1 to 3 in a row |
+| Wait for an end | `export` | Right code, 2 calls (2 runs) | Right code, 20 calls |
+| Follow what jumps from square to square | `snake` | 0: out of reach (1 run) | 0 |
+
+`gauge` (keep a needle that drifts inside a zone that moves) came after the tools were written, to try them on something they were
+not improved on. The figures above were taken before the last change to the words of the tool.
+
+Where the tools help, a run takes 1 or 2 calls, against 33 to 36 without them. In the app itself, in one minute: 20 of 21 on `pong`,
+45 obstacles on `runner` (2 runs each), and the right code for `export` in 3 or 4 calls. The pages were made for this bench, and
+the tools were improved on all but `gauge`: other pages will do worse.
+
 ### Background tasks and hands-free speech
 
 ```bash
@@ -238,6 +266,8 @@ screen content and server load.
 - **No thinking before the first step.** Holo reasons at every later step (`thinking task`), and at the first when the
   request is a click ("click Q3"): otherwise it clicks something else when Q3 is not on screen. `thinking auto` turns its
   reasoning on only after a step failed or changed nothing on screen.
+- **No long reasoning on a screen that goes on by itself.** In a task that must react or wait, if the screen changed while Holo was
+  answering, the next step is not reasoned: its picture would be gone.
 - **Local commands.** Typed requests such as “Open Safari” can run locally in foreground mode.
 - **Local transcription.** [Parakeet](speech.md#on-this-mac) took about 40 ms to transcribe a
   completed sentence in local tests. It can mishear very short commands.
