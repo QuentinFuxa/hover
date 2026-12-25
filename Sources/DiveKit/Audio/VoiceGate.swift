@@ -3,43 +3,33 @@ import Foundation
 /// Decides, from the microphone alone, when the user is talking to Hover.
 ///
 /// Every 20 ms frame is measured: its loudness above the room's floor, and its crest (peak over
-/// RMS), which tells a key click or a knock (one sharp spike) from a voice. When Silero VAD runs,
-/// it says which audible frames are speech instead. Speech begins only after `onset` of voiced
+/// RMS), which tells a key click or a knock (one sharp spike) from a voice. Silero VAD, once loaded,
+/// says which audible frames are speech instead. Speech begins only after `onset` of voiced
 /// frames inside the last 300 ms, so a click, a cough or a chair never starts a turn. A frame
 /// counts only if it is near the user's own loudness, learned from their accepted turns (per
 /// microphone): a colleague a few metres away is 15–20 dB quieter.
 public struct VoiceGate: Sendable {
-    public enum Sensitivity: String, CaseIterable, Sendable {
-        case low, medium, high
-        public static var current: Sensitivity {
-            Preferences.voiceSensitivity.flatMap(Sensitivity.init) ?? .medium
-        }
-    }
-
-    public struct Settings: Sendable {
+    struct Settings: Sendable {
         /// dB above the floor for a voiced frame.
-        public var snr: Float
+        let snr: Float = 15
         /// Seconds of voiced frames within 300 ms that start speech.
-        public var onset: Double
+        let onset: Double = 0.16
         /// dB under the user's learned loudness still accepted (a farther voice is ignored).
-        public var margin: Float
+        let margin: Float = 13
         /// Seconds of voiced frames an utterance needs to count.
-        public var minVoiced: Double
-
-        public static func of(_ s: Sensitivity) -> Settings {
-            switch s {
-            case .low: return Settings(snr: 20, onset: 0.2, margin: 10, minVoiced: 0.22)
-            case .medium: return Settings(snr: 15, onset: 0.16, margin: 13, minVoiced: 0.18)
-            case .high: return Settings(snr: 10, onset: 0.12, margin: 18, minVoiced: 0.12)
-            }
-        }
+        let minVoiced: Double = 0.18
     }
 
     public enum Event: Equatable, Sendable { case none, start }
 
-    public var settings: Settings
+    let settings = Settings()
     /// The user's typical speech loudness (dBFS) on this microphone, once learned.
-    public var userLevel: Float?
+    public private(set) var userLevel: Float?
+    /// Seconds of voice left out as too far, and whether a turn was accepted, since `calibrate`.
+    private var tooFar: Double = 0
+    private var learned = false
+    /// Someone spoke and nobody was heard: the learned level is probably wrong (another gain, a louder day).
+    public var outOfReach: Bool { !learned && tooFar >= 1 }
     /// Silero's probability that the audio now is speech, while it runs.
     public var speech: Float?
     public private(set) var floor: Float = -60
@@ -60,10 +50,10 @@ public struct VoiceGate: Sendable {
     private var pending: [Float] = []
     private var rate: Double = 16_000
 
-    public init(settings: Settings = .of(.current), userLevel: Float? = nil) {
-        self.settings = settings
-        self.userLevel = userLevel
-    }
+    public init(userLevel: Float? = nil) { self.userLevel = userLevel }
+
+    /// Starts from the level learned for a microphone, if any.
+    public mutating func calibrate(_ level: Float?) { userLevel = level; tooFar = 0; learned = false }
 
     /// Feeds samples (any rate); returns `.start` when speech begins in them.
     public mutating func feed(_ samples: UnsafeBufferPointer<Float>, rate: Double) -> Event {
@@ -104,6 +94,7 @@ public struct VoiceGate: Sendable {
     @discardableResult
     public mutating func learnLevel(_ l: Float) -> Float? {
         guard l > -100 else { return userLevel }
+        learned = true
         userLevel = userLevel.map { $0 * 0.8 + l * 0.2 } ?? l
         return userLevel
     }
@@ -127,6 +118,7 @@ public struct VoiceGate: Sendable {
         // loudness says when the sound stops). And near enough.
         let sounds = speech.map { audible && $0 >= SileroVAD.speech } ?? (db > floor + settings.snr && db > -62 && crest < 6.5)
         let isVoice = sounds && near
+        if sounds, !near { tooFar += Self.frame }
         // While speaking, an audible frame prolongs it (hysteresis).
         let lingers = audible && (speech.map { $0 >= SileroVAD.lingering } ?? true)
         let keeps = lingers && (userLevel.map { db >= $0 - settings.margin + 2 } ?? true)

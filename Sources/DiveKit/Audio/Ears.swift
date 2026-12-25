@@ -45,7 +45,7 @@ public final class Ears: @unchecked Sendable {
     /// Smart Turn's probability that the request is finished, at a pause (main queue).
     public var onTurnJudged: ((Float) -> Void)?
     /// The microphone in use: the user's learned loudness is kept per microphone.
-    public var microphone = "default" { didSet { lock.withLock { gate.userLevel = Self.storedLevel(microphone) } } }
+    public var microphone = "default" { didSet { lock.withLock { gate.calibrate(Self.storedLevel(microphone)) } } }
     /// Silence that ends a sentence (s); a one-word command ends after `quickSilence`, a sentence
     /// that stops on "and", "the", "to"… waits `continuationSilence`.
     public var sentenceSilence: TimeInterval = Preferences.silenceMs.map { $0 / 1000 } ?? 0.55
@@ -124,7 +124,7 @@ public final class Ears: @unchecked Sendable {
     public var isCommand: ((String) -> Bool)?
 
     public init() {
-        gate.userLevel = Self.storedLevel(microphone)
+        gate.calibrate(Self.storedLevel(microphone))
     }
 
     static func storedLevel(_ mic: String) -> Float? {
@@ -177,6 +177,8 @@ public final class Ears: @unchecked Sendable {
     public func stop() {
         timer?.cancel(); timer = nil
         listening = false
+        // The learned level may be the reason why the user was never heard: they start over without it.
+        if lock.withLock({ gate.outOfReach }) { Preferences.forgetVoiceLevel(microphone) }
         live?.cancel(); live = nil
         lock.withLock {
             scribe?.close(); scribe = nil
@@ -233,14 +235,6 @@ public final class Ears: @unchecked Sendable {
             guard let self else { return }
             self.lock.withLock { self.scribeText = text }
             DispatchQueue.main.async { self.onPartial?(text) }
-        }
-    }
-
-    /// Takes the sensitivity and the learned voice level from the preferences again.
-    public func retune() {
-        lock.withLock {
-            gate.settings = .of(.current)
-            gate.userLevel = Self.storedLevel(microphone)
         }
     }
 

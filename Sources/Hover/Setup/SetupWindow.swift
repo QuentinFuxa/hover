@@ -102,7 +102,7 @@ import SwiftUI
                     }
                 ))
         }
-        for tab in SetupModel.Tab.allCases {
+        for tab in SetupModel.Tab.allCases where tab != .advanced {  // it shows the menu of a running Hover
             shots.append(
                 (
                     "settings-\(tab)",

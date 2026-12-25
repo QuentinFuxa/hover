@@ -21,6 +21,7 @@ struct SetupRoot: View {
                     case .permissions: PermissionsPage(model: model, compact: true)
                     case .vault: VaultPage(model: model, compact: true).padding(.vertical, 8)
                     case .shortcuts: ShortcutsPage()
+                    case .advanced: MenuPage(model: model)
                     }
                 } else {
                     switch model.page {

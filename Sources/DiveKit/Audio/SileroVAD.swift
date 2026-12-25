@@ -5,15 +5,13 @@ import Foundation
 /// its answer in place of its own loudness and crest test, so music, typing or a fan at the user's
 /// level is not a voice, and a softer word still is.
 ///
-/// Requires explicit opt-in and a local model. `scripts/silero-vad.py` converts the published
-/// weights to `~/.cache/silero-vad/SileroVAD.mlmodelc`. Voice never leaves the Mac.
+/// The model comes with Hover (`Resources/SileroVAD.mlmodelc`, made by `scripts/silero-vad.py`); without it, the
+/// gate goes by its own test. Voice never leaves the Mac.
 public final class SileroVAD: @unchecked Sendable {
     public static var enabled: Bool { Preferences.sileroVAD }
 
-    public static func model() -> URL? {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/silero-vad/SileroVAD.mlmodelc")
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
+    /// In the app's resources; next to the program for `hover-bench` and the self-tests (`scripts/compile.sh`).
+    public static func model() -> URL? { Bundle.main.url(forResource: "SileroVAD", withExtension: "mlmodelc") }
 
     public static var available: Bool { enabled && model() != nil }
 

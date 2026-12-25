@@ -7,11 +7,13 @@ import SwiftUI
 @MainActor final class SetupModel: ObservableObject {
     enum Page: Int, CaseIterable { case welcome, terms, permissions, vault, speech, ready }
     enum Mode { case onboarding, settings }
-    enum Tab: String, CaseIterable { case permissions = "Permissions", vault = "Vault", shortcuts = "Shortcuts" }
+    enum Tab: String, CaseIterable { case permissions = "Permissions", vault = "Vault", shortcuts = "Shortcuts", advanced = "Advanced" }
 
     @Published var mode: Mode = .onboarding
     @Published var page: Page = .welcome
     @Published var tab: Tab = .permissions
+    /// The lines of the Hover menu, given each time it is built.
+    @Published var menu: [NSMenuItem] = []
     @Published var agrees = Terms.accepted
     @Published var states: [PermissionKind: PermissionKind.State] = [:]
     /// Permissions the user went to allow: shown as waiting until macOS says yes.

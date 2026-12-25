@@ -140,10 +140,8 @@ public enum Preferences {
 
     public static func setVoiceLevel(_ level: Double, for microphone: String) { store.set(level, forKey: "voiceLevel." + microphone) }
 
-    /// Forgets every learned voice level, so each microphone relearns it.
-    public static func forgetVoiceLevels() {
-        for key in store.dictionaryRepresentation().keys where key.hasPrefix("voiceLevel.") { store.removeObject(forKey: key) }
-    }
+    /// Forgets the level learned for one microphone, which relearns it.
+    public static func forgetVoiceLevel(_ microphone: String) { store.removeObject(forKey: "voiceLevel." + microphone) }
 
     /// Speak answers aloud (the mic is muted meanwhile)
     public static var voiceReplies: Bool { store.bool(forKey: "voiceReplies") }
@@ -197,18 +195,13 @@ public enum Preferences {
 
     public static var scribeModel: String { store.string(forKey: "scribeModel") ?? "scribe_v3_live" }
 
-    /// Use the optional Silero model for speech detection
-    public static var sileroVAD: Bool { store.bool(forKey: "sileroVAD") }
+    /// Silero tells speech from other sounds
+    public static var sileroVAD: Bool { store.object(forKey: "sileroVAD") as? Bool ?? true }
 
     /// Use the optional Smart Turn model to time the end of your turn without ElevenLabs
     public static var smartTurn: Bool { store.bool(forKey: "smartTurn") }
 
     public static var vocabulary: String { store.string(forKey: "vocabulary") ?? "" }
-
-    public static var voiceSensitivity: String? {
-        get { store.string(forKey: "voiceSensitivity") }
-        set { store.set(newValue, forKey: "voiceSensitivity") }
-    }
 
     /// The GPU Whisper endpoint (OpenAI-compatible `/audio/transcriptions`)
     public static var whisperURL: String? { store.string(forKey: "whisperURL") }

@@ -42,6 +42,7 @@ compile() {
 
 compile DiveKit -parse-as-library -emit-library -static -o "$OUT/libDiveKit.a"
 SPARKLE=$(scripts/sparkle.sh)
+rm -rf "$OUT/SileroVAD.mlmodelc"; cp -R Resources/SileroVAD.mlmodelc "$OUT/"  # hover-bench and the self-tests look for it there
 for target in Hover HoverBench; do
   # swiftc links again only when a file of the target changed: a change in DiveKit alone would leave the old binary.
   [ "$OUT/libDiveKit.a" -nt "$OUT/$target" ] && rm -f "$OUT/$target"

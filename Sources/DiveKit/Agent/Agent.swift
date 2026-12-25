@@ -573,8 +573,6 @@ import ImageIO
     private func certain(_ text: String, saidAt: TimeInterval) -> Bool {
         vouched || Self.justOpened(voiceOpenedAt, saidAt: saidAt) || Self.addressed(text) != nil
     }
-    /// The sensitivity or the learned voice level changed in the preferences.
-    public func retuneVoice() { ears?.retune() }
     /// Microphone level 0…1 while a voice session runs.
     public var onLevel: ((Float) -> Void)?
     /// The user's hand paused the task (true), or it goes on (false): `touchPauses`.

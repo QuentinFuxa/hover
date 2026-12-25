@@ -6,14 +6,13 @@
 #   "soundfile==0.14.0", "scipy==1.18.1",
 # ]
 # ///
-"""Install Silero VAD for Hover (see Sources/DiveKit/Audio/SileroVAD.swift).
+"""Make the Silero VAD model Hover ships with (see Sources/DiveKit/Audio/SileroVAD.swift).
 
     uv run scripts/silero-vad.py
 
 Takes the 16 kHz weights of Silero VAD 6.3 from its package (MIT, 1.2 MB), converts its network to
 a Core ML model that hears one 32 ms window at a time, checks it against the published model on the
-bench recordings, and writes ~/.cache/silero-vad/SileroVAD.mlmodelc. To enable it, run
-`defaults write io.holodive.agent sileroVAD -bool YES` and restart Hover.
+bench recordings (bench/make-speech.sh makes them), and writes Resources/SileroVAD.mlmodelc.
 """
 
 import glob
@@ -36,7 +35,6 @@ from silero_vad import load_silero_vad
 
 SHA256 = "64cf7fecff23d5f1c4053940a94290b21959efae78b32b6e535f69758591797d"
 RATE, WINDOW, CONTEXT, HIDDEN = 16_000, 512, 64, 128
-HOME = Path.home() / ".cache/silero-vad"
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -88,7 +86,7 @@ def convert() -> ct.models.MLModel:
             ct.TensorType(name="probability", dtype=np.float32),
             ct.TensorType(name="remembered", dtype=np.float32),
         ],
-        minimum_deployment_target=ct.target.macOS15,
+        minimum_deployment_target=ct.target.macOS14,
         compute_precision=ct.precision.FLOAT32,
     )
 
@@ -131,8 +129,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         package = Path(tmp) / "SileroVAD.mlpackage"
         converted.save(str(package))
-        target = HOME / "SileroVAD.mlmodelc"
-        HOME.mkdir(parents=True, exist_ok=True)
+        target = REPO / "Resources/SileroVAD.mlmodelc"
         shutil.rmtree(target, ignore_errors=True)
         ct.utils.compile_model(str(package), str(target))
-    print(f"installed {target}")
+    print(f"wrote {target}")

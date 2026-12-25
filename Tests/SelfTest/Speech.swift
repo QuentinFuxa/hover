@@ -63,29 +63,36 @@ import Foundation
         let filtered = VoiceIO.microphoneBuffer(mix, processed: true)!
         check(filtered.format.channelCount == 1 && filtered.frameLength == mix.frameLength, "speech path receives one channel at native duration")
         let clean = Array(UnsafeBufferPointer(start: filtered.floatChannelData![0], count: 16_000))
-        var speech = VoiceGate(settings: .of(.medium))
+        var speech = VoiceGate()
         check(!run(&speech, Array(clean.prefix(8_000))), "isolated auxiliary speech cannot start a turn")
         check(run(&speech, Array(clean.suffix(8_000))) && speech.accepts(), "nearby voice remains audible with concurrent playback on another channel")
         check(VoiceIO.microphoneBuffer(filtered, processed: true) === filtered, "native mono needs no copy")
         check(VoiceIO.microphoneBuffer(mix, processed: false) === mix, "plain microphone keeps its original format")
-        var g = VoiceGate(settings: .of(.medium))
+        var g = VoiceGate()
         check(!run(&g, room(1.0) + clicks), "key clicks do not start speech")
-        var g2 = VoiceGate(settings: .of(.medium))
+        var g2 = VoiceGate()
         check(run(&g2, room(1.0) + voice(0.6, 0.05)), "a held voice starts speech")
         check(g2.accepts(), "a held voice is accepted")
-        var g3 = VoiceGate(settings: .of(.medium), userLevel: -26)
+        var g3 = VoiceGate(userLevel: -26)
         check(!run(&g3, room(1.0) + voice(1.0, 0.004)), "a voice 20 dB under the user's does not start speech")
-        var g4 = VoiceGate(settings: .of(.medium))
+        var wrong = VoiceGate(userLevel: -5)
+        check(!run(&wrong, room(1.0)) && !wrong.outOfReach, "silence does not question the learned level")
+        check(!run(&wrong, voice(2.0, 0.05)) && wrong.outOfReach, "a clear voice that is never near enough does")
+        wrong.calibrate(nil)
+        check(run(&wrong, room(1.0) + voice(0.6, 0.05)) && !wrong.outOfReach, "without the level, the same voice is heard")
+        var known = VoiceGate(userLevel: -26); known.learnLevel(-26)
+        check(!run(&known, room(1.0) + voice(2.0, 0.008)) && !known.outOfReach, "a colleague after the user's own turn changes nothing")
+        var g4 = VoiceGate()
         check(!run(&g4, room(1.0) + voice(0.08, 0.05) + room(0.5)), "a 80 ms burst is not speech")
-        var g5 = VoiceGate(settings: .of(.medium)); g5.speech = 0.05
+        var g5 = VoiceGate(); g5.speech = 0.05
         check(!run(&g5, room(1.0) + voice(0.6, 0.05)), "a held sound Silero does not hear as speech starts nothing")
         g5.speech = nil
         check(run(&g5, voice(0.6, 0.05)), "a missing Silero result restores energy detection after a negative verdict")
-        var g6 = VoiceGate(settings: .of(.medium)); g6.speech = 0.9
+        var g6 = VoiceGate(); g6.speech = 0.9
         check(run(&g6, room(1.0) + voice(0.6, 0.004)) && g6.accepts(), "a soft voice Silero hears starts speech")
-        var g8 = VoiceGate(settings: .of(.medium))
+        var g8 = VoiceGate()
         check(!run(&g8, room(1.0) + voice(0.6, 0.004)), "the same soft voice does not start speech without Silero")
-        var g7 = VoiceGate(settings: .of(.medium), userLevel: -26); g7.speech = 0.9
+        var g7 = VoiceGate(userLevel: -26); g7.speech = 0.9
         check(!run(&g7, room(1.0) + voice(1.0, 0.004)), "a far voice Silero hears still does not start speech")
     }
     check(
@@ -99,9 +106,8 @@ import Foundation
         let previous = keys.map { defaults.object(forKey: $0) }
         defer { for (key, value) in zip(keys, previous) { defaults.set(value, forKey: key) } }
         for key in keys { defaults.removeObject(forKey: key) }
-        check(!SileroVAD.enabled && !SmartTurn.enabled, "experimental speech models are off by default")
-        defaults.set(true, forKey: "sileroVAD")
-        check(SileroVAD.enabled && !SmartTurn.enabled, "Silero can run without extending pauses")
+        check(SileroVAD.enabled && !SmartTurn.enabled, "Silero is on by default, Smart Turn is not")
+        check(SileroVAD() != nil, "the Silero model that comes with Hover loads and answers")
         defaults.set(false, forKey: "sileroVAD")
         defaults.set(true, forKey: "smartTurn")
         check(!SileroVAD.enabled && SmartTurn.enabled, "Smart Turn can run with the energy gate")
