@@ -1,6 +1,8 @@
-// http.h over libcurl. Each exchange runs on a thread of its own, which delivers its events one at a time as curl receives them.
-// Redirects are not followed, no cookie is kept, nothing is cached. Connections, DNS answers and TLS sessions are shared between
-// exchanges so that a model's next call reuses the last one's connection.
+// http.h over libcurl. Every exchange runs in one curl multi handle, driven by one thread of its own, which delivers each exchange's
+// events in order as curl receives them. The multi handle keeps the connections, so a model's next call reuses the last one's (and
+// HTTP/2 streams share one). Calls from other threads only queue work and wake that thread: curl's handles are touched by it alone,
+// since libcurl cannot share a connection cache between threads safely (sharing one through CURLSH crashed under cancellations).
+// Redirects are not followed, no cookie is kept, nothing is cached.
 #define _GNU_SOURCE
 #include <curl/curl.h>
 #include <pthread.h>
@@ -20,7 +22,6 @@ struct HVHttp {
   atomic_bool cancelled;
   HVHttpCallback callback;
   void *context;
-  CURLM *multi;  // made with the exchange, so that hv_http_cancel can wake its thread
   char *url, *method;
   struct curl_slist *headers;
   uint8_t *body;
@@ -28,7 +29,8 @@ struct HVHttp {
   bool direct, websocket, broken;  // broken: something could not be allocated
   int32_t timeout_ms;
 
-  // Only on the exchange's thread.
+  // Only on the curl thread.
+  HVHttp *next;  // in `waiting` or `running`
   CURL *easy;
   char *head;  // the answer's header lines so far
   size_t head_length;
@@ -38,33 +40,27 @@ struct HVHttp {
 };
 
 static pthread_once_t once = PTHREAD_ONCE_INIT;
-static CURLSH *share;
-static pthread_mutex_t share_locks[CURL_LOCK_DATA_LAST];
+static CURLM *multi;
+static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER;
+static HVHttp *waiting;  // started, not yet given to curl; under `queue_lock`
+static HVHttp *running;  // in the multi handle; on the curl thread only
 
-static void lock_share(CURL *e, curl_lock_data data, curl_lock_access access, void *u) {
-  (void)e, (void)access, (void)u;
-  pthread_mutex_lock(&share_locks[data]);
-}
-static void unlock_share(CURL *e, curl_lock_data data, void *u) {
-  (void)e, (void)u;
-  pthread_mutex_unlock(&share_locks[data]);
-}
+static void *drive(void *unused);
 
 static void start_curl(void) {
   curl_global_init(CURL_GLOBAL_DEFAULT);
-  for (int i = 0; i < CURL_LOCK_DATA_LAST; i++) pthread_mutex_init(&share_locks[i], NULL);
-  share = curl_share_init();
-  if (!share) return;
-  curl_share_setopt(share, CURLSHOPT_LOCKFUNC, lock_share);
-  curl_share_setopt(share, CURLSHOPT_UNLOCKFUNC, unlock_share);
-  curl_share_setopt(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_CONNECT);
-  curl_share_setopt(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS);
-  curl_share_setopt(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_SSL_SESSION);
+  if (!(multi = curl_multi_init())) return;
+  pthread_t thread;
+  if (pthread_create(&thread, NULL, drive, NULL) != 0) {
+    curl_multi_cleanup(multi);
+    multi = NULL;
+    return;
+  }
+  pthread_detach(thread);
 }
 
 static void release(HVHttp *x) {
   if (atomic_fetch_sub(&x->refs, 1) != 1) return;
-  curl_multi_cleanup(x->multi);
   curl_slist_free_all(x->headers);
   free(x->url), free(x->method), free(x->body), free(x->head);
   free(x);
@@ -187,7 +183,6 @@ static CURL *prepare(HVHttp *x) {
   curl_easy_setopt(e, CURLOPT_URL, x->url);
   curl_easy_setopt(e, CURLOPT_PATH_AS_IS, 1L);
   curl_easy_setopt(e, CURLOPT_NOSIGNAL, 1L);
-  curl_easy_setopt(e, CURLOPT_SHARE, share);
   curl_easy_setopt(e, CURLOPT_USERAGENT, "Hover");
   curl_easy_setopt(e, CURLOPT_HTTPHEADER, x->headers);
   curl_easy_setopt(e, CURLOPT_ACCEPT_ENCODING, "");
@@ -211,51 +206,86 @@ static CURL *prepare(HVHttp *x) {
   return e;
 }
 
-/// Drives the transfer until it ends, is cancelled, or makes no progress for `timeout_ms`; the error to tell, 0 for a whole answer.
-static int32_t exchange(HVHttp *x) {
-  if (x->websocket) return HV_E_SCHEME;  // Ubuntu's libcurl is built without WebSocket support
-  if (!x->url) return HV_E_URL;
-  if (x->broken || !share || !(x->easy = prepare(x))) return HV_E_INTERNAL;
-  curl_multi_add_handle(x->multi, x->easy);
-  touch(x);
-  CURLcode result = CURLE_OK;
-  int32_t error = 0;
-  for (int running = 1; running;) {
-    if (atomic_load(&x->cancelled)) {
-      error = HV_E_CANCELLED;
-      break;
-    }
-    if (curl_multi_perform(x->multi, &running) != CURLM_OK) {
-      error = HV_E_INTERNAL;
-      break;
-    }
-    int left;
-    for (CURLMsg *m; (m = curl_multi_info_read(x->multi, &left));)
-      if (m->msg == CURLMSG_DONE) result = m->data.result;
-    if (!running) break;
-    int wait = 1000;
-    if (x->timeout_ms > 0) {
-      int64_t remaining = x->timeout_ms - idle_ms(x);
-      if (remaining <= 0) {
-        error = HV_E_TIMEOUT;
-        break;
-      }
-      if (remaining < wait) wait = (int)remaining;
-    }
-    curl_multi_poll(x->multi, NULL, 0, wait, NULL);
+/// Tells the end, once, and lets the exchange go. On the curl thread, with the exchange out of `running`.
+static void finish(HVHttp *x, int32_t error) {
+  if (x->easy) {
+    curl_multi_remove_handle(multi, x->easy);
+    curl_easy_cleanup(x->easy);
+    x->easy = NULL;
   }
-  curl_multi_remove_handle(x->multi, x->easy);
-  curl_easy_cleanup(x->easy);
-  x->easy = NULL;
-  if (error) return error;
-  return atomic_load(&x->cancelled) && result != CURLE_OK ? HV_E_CANCELLED : error_of(result);
-}
-
-static void *run(void *p) {
-  HVHttp *x = p;
-  tell(x, HV_HTTP_DONE, NULL, exchange(x), 0);
+  tell(x, HV_HTTP_DONE, NULL, error, 0);
   tell(x, HV_HTTP_FREE, NULL, 0, 0);
   release(x);
+}
+
+/// Gives curl what was started since; ends at once what cannot start.
+static void admit(void) {
+  pthread_mutex_lock(&queue_lock);
+  HVHttp *list = waiting;
+  waiting = NULL;
+  pthread_mutex_unlock(&queue_lock);
+  while (list) {
+    HVHttp *x = list;
+    list = x->next;
+    int32_t error = x->websocket ? HV_E_SCHEME  // Ubuntu's libcurl is built without WebSocket support
+                    : atomic_load(&x->cancelled) ? HV_E_CANCELLED
+                    : !x->url                    ? HV_E_URL
+                    : x->broken || !(x->easy = prepare(x)) ? HV_E_INTERNAL
+                                                           : 0;
+    if (!error && curl_multi_add_handle(multi, x->easy) != CURLM_OK) error = HV_E_INTERNAL;
+    if (error) {
+      finish(x, error);
+      continue;
+    }
+    curl_easy_setopt(x->easy, CURLOPT_PRIVATE, x);
+    touch(x);
+    x->next = running, running = x;
+  }
+}
+
+static void unlink_running(HVHttp *x) {
+  for (HVHttp **p = &running; *p; p = &(*p)->next)
+    if (*p == x) {
+      *p = x->next;
+      return;
+    }
+}
+
+/// Ends what curl finished, what was cancelled and what made no progress in time; the milliseconds until the next deadline.
+static int settle(void) {
+  int left, wait = 1000;
+  for (CURLMsg *m; (m = curl_multi_info_read(multi, &left));) {
+    if (m->msg != CURLMSG_DONE) continue;
+    HVHttp *x = NULL;
+    curl_easy_getinfo(m->easy_handle, CURLINFO_PRIVATE, (char **)&x);
+    CURLcode result = m->data.result;
+    unlink_running(x);
+    finish(x, atomic_load(&x->cancelled) && result != CURLE_OK ? HV_E_CANCELLED : error_of(result));
+  }
+  for (HVHttp **p = &running; *p;) {
+    HVHttp *x = *p;
+    int64_t remaining = x->timeout_ms > 0 ? x->timeout_ms - idle_ms(x) : INT64_MAX;
+    int32_t error = atomic_load(&x->cancelled) ? HV_E_CANCELLED : remaining <= 0 ? HV_E_TIMEOUT : 0;
+    if (error) {
+      *p = x->next;
+      finish(x, error);
+      continue;
+    }
+    if (remaining < wait) wait = (int)remaining;
+    p = &x->next;
+  }
+  return wait;
+}
+
+static void *drive(void *unused) {
+  (void)unused;
+  for (;;) {
+    admit();
+    int still;
+    curl_multi_perform(multi, &still);
+    int wait = settle();
+    curl_multi_poll(multi, NULL, 0, wait, NULL);
+  }
   return NULL;
 }
 
@@ -306,25 +336,25 @@ HVHttp *hv_http_start(const HVHttpRequest *r, HVHttpCallback callback, void *con
   bool failed = false;
   x->headers = headers_of(r->headers, &failed);
   x->direct = r->direct, x->websocket = r->websocket, x->timeout_ms = r->timeout_ms;
-  x->multi = curl_multi_init();
   if (r->body_length && (x->body = malloc(r->body_length))) {
     memcpy(x->body, r->body, r->body_length);
     x->body_length = r->body_length;
   }
-  x->broken = failed || !x->method || !x->multi || (r->body_length && !x->body);
-  pthread_t thread;
-  if (pthread_create(&thread, NULL, run, x) != 0) {
-    atomic_store(&x->refs, 1);
-    release(x);
+  x->broken = failed || !x->method || (r->body_length && !x->body);
+  if (!multi) {
+    release(x), release(x);
     return NULL;
   }
-  pthread_detach(thread);
+  pthread_mutex_lock(&queue_lock);
+  x->next = waiting, waiting = x;
+  pthread_mutex_unlock(&queue_lock);
+  curl_multi_wakeup(multi);
   return x;
 }
 
 void hv_http_cancel(HVHttp *x) {
   atomic_store(&x->cancelled, true);
-  curl_multi_wakeup(x->multi);
+  curl_multi_wakeup(multi);
 }
 
 void hv_http_release(HVHttp *x) { release(x); }

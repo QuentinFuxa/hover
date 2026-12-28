@@ -23,6 +23,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(f"{len(piece):x}\r\n".encode() + piece + b"\r\n")
                 self.wfile.flush()
             self.wfile.write(b"0\r\n\r\n")
+        elif self.path == "/fast":
+            # Ten small pieces, 10 ms apart, on a connection that is kept.
+            self.send_response(200)
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            for i in range(10):
+                time.sleep(0.01)
+                self.wfile.write(b"5\r\nhello\r\n")
+                self.wfile.flush()
+            self.wfile.write(b"0\r\n\r\n")
         elif self.path == "/redirect":
             self.send_response(302)
             self.send_header("Location", "/stream")
