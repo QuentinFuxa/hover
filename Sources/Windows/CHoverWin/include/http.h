@@ -1,14 +1,8 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
-#ifndef HV_WCHAR_DEFINED
-#define HV_WCHAR_DEFINED
-// UTF-16 everywhere: Swift hands over UTF-16, and Linux's own wchar_t is 32 bits.
 #ifdef __linux__
-typedef uint16_t hv_wchar;
-#else
-typedef wchar_t hv_wchar;
-#endif
+#include <stddef.h>  // wchar_t, which C does not define by itself
 #endif
 #ifdef __cplusplus
 extern "C" {
@@ -32,7 +26,7 @@ typedef enum {
 } HVHttpEvent;
 
 typedef struct {
-  const hv_wchar *headers;  // raw, one per line
+  const wchar_t *headers;  // raw, one per line
   const char *remote;      // the address reached, "" when Windows does not say
   bool http2;
 } HVHttpHead;
@@ -54,7 +48,7 @@ enum {
 typedef void (*HVHttpCallback)(void *context, int32_t event, const void *data, int64_t a, int64_t b);
 
 typedef struct {
-  const hv_wchar *host, *path, *method, *headers;
+  const wchar_t *host, *path, *method, *headers;
   uint16_t port;
   bool secure, websocket, direct;  // direct: never through a proxy
   const void *body;                // copied
