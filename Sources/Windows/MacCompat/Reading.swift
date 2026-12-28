@@ -1,6 +1,8 @@
 import CHoverWin
 import Foundation
-import WinSDK
+#if os(Windows)
+    import WinSDK
+#endif
 
 // Vision's text recognition over the OCR that comes with Windows, and NaturalLanguage's guess of a language.
 
@@ -26,6 +28,17 @@ public final class VNRecognizeTextRequest {
 }
 
 public struct VNError: Error {}
+
+#if os(Linux)
+    /// As Windows' own, for the UTF-16 strings of image.h: freed with `free`.
+    private func _wcsdup(_ text: UnsafePointer<UInt16>) -> UnsafeMutablePointer<UInt16>? {
+        var count = 0
+        while text[count] != 0 { count += 1 }
+        let copy = malloc((count + 1) * 2)?.assumingMemoryBound(to: UInt16.self)
+        copy?.update(from: text, count: count + 1)
+        return copy
+    }
+#endif
 
 public final class VNImageRequestHandler {
     private let image: CGImage

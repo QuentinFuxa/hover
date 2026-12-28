@@ -1,6 +1,8 @@
 import CHoverWin
 import Foundation
-import WinSDK
+#if os(Windows)
+    import WinSDK
+#endif
 
 // Apple's URLSession over WinHTTP, as far as the shared code uses it. Windows gives its proxy settings, its certificates and
 // HTTP/2. The user's Windows sign-in is never given to a website, no cookie is kept, and nothing is cached.
@@ -251,7 +253,7 @@ final class Wire: @unchecked Sendable {
         guard let raw else { return }
         let context = Swift.Unmanaged<Context>.fromOpaque(raw)
         let x = context.takeUnretainedValue()
-        switch HVHttpEvent(event) {
+        switch HVHttpEvent(rawValue: numericCast(event)) {
         case HV_HTTP_HEAD:
             let head = data!.assumingMemoryBound(to: HVHttpHead.self).pointee
             var fields: [String: String] = [:]
