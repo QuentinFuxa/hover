@@ -1,6 +1,15 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#ifndef HV_WCHAR_DEFINED
+#define HV_WCHAR_DEFINED
+// UTF-16 everywhere: Swift hands over UTF-16, and Linux's own wchar_t is 32 bits.
+#ifdef __linux__
+typedef uint16_t hv_wchar;
+#else
+typedef wchar_t hv_wchar;
+#endif
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -17,7 +26,7 @@ void hv_image_scale(const uint8_t *from, int32_t width, int32_t height, int32_t 
                     int32_t to_stride);
 void hv_image_gray(const uint8_t *from, int32_t width, int32_t height, int32_t stride, uint8_t *to, int32_t to_stride);
 /// The width of the text. Draws nothing without pixels.
-int32_t hv_image_text(uint8_t *pixels, int32_t width, int32_t height, const wchar_t *text, int32_t x, int32_t y, int32_t size, bool bold, uint32_t rgb);
+int32_t hv_image_text(uint8_t *pixels, int32_t width, int32_t height, const hv_wchar *text, int32_t x, int32_t y, int32_t size, bool bold, uint32_t rgb);
 
 typedef struct {
   int32_t x, y, width, height;
@@ -31,12 +40,12 @@ bool hv_capture_window(int64_t window, HVRect frame, uint8_t *pixels);
 int32_t hv_image_changes(const uint8_t *a, const uint8_t *b, int32_t width, int32_t height, HVRect *changes, int32_t most);
 
 typedef struct {
-  wchar_t text[256];
+  hv_wchar text[256];
   int32_t line;
   float x, y, width, height;
 } HVWord;
 /// The words in a picture, -1 when this Windows can read none. `languages`: tags such as "fr-FR", by preference, ended by null.
-int32_t hv_ocr(const uint8_t *pixels, int32_t width, int32_t height, const wchar_t *const *languages, HVWord **words);
+int32_t hv_ocr(const uint8_t *pixels, int32_t width, int32_t height, const hv_wchar *const *languages, HVWord **words);
 
 #ifdef __cplusplus
 }
