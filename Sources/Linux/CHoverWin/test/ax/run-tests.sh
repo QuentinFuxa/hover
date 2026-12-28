@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 lib="$here/../.."
 build="${TMPDIR:-/tmp}/ax-test-build"
 mkdir -p "$build"
-clang -std=gnu11 -Wall -Wextra -Werror -O2 -g -o "$build/ax_test" "$here/ax_test.c" "$lib/ax_atspi.c" \
+clang -std=c11 -Wall -Wextra -Werror -O2 -g -o "$build/ax_test" "$here/ax_test.c" "$lib/ax_atspi.c" \
   $(pkg-config --cflags --libs atspi-2 gobject-2.0 xcb) -lm
 eval "$("$here/run-chromium.sh" "$display")"
 "$build/ax_test" "/tmp/ax-centres-$display.txt"

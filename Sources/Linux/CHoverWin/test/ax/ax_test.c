@@ -1,6 +1,7 @@
 // Checks ax_atspi.c against page.html in Chromium (see run-tests.sh).
 //   ax_test <centres file>   the full test, with Chromium showing the page
 //   ax_test --no-bus         run without any accessibility bus: every call must be HV_UNREADABLE
+#define _DEFAULT_SOURCE
 #include "../../include/ax.h"
 #include <math.h>
 #include <signal.h>
