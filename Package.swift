@@ -88,7 +88,7 @@ let package = Package(
     ]
     let libraries = [
         "curl", "jpeg", "png16", "webp", "X11", "Xfixes", "Xcomposite", "fontconfig", "freetype", "tesseract", "atspi", "dbus-1", "gobject-2.0",
-        "glib-2.0", "pthread", "m",
+        "glib-2.0", "xcb", "pthread", "m",
     ]
     package.products = [.executable(name: "hover-run", targets: ["HoverRun"])]
     package.targets =

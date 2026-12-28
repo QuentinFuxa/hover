@@ -37,7 +37,7 @@ child would share the connections.
 | `audio.h`, `neural.h` | Stubs: no microphone (`HV_MIC_NONE`), no player, no voice, volume and mute -1, no VAD (NaN), no ASR (null, with a message). |
 | `office.h` | Stub: strings given back are empty (never null), HRESULTs are E_NOTIMPL, `hv_app_open` -1. |
 | `sandbox.h`, `trust.h`, `spoken.h` | Stubs: nothing starts, seals, signs or freezes (`hv_freeze` 0, so the updater refuses); screen-reader calls do nothing. |
-| `ax.h` | Not here: AT-SPI, by its own agent. |
+| `ax.h` | AT-SPI: see "ax" below. |
 
 ## OCR
 
@@ -46,6 +46,65 @@ Tesseract's names: en→eng, fr→fra, zh-Hant→chi_tra…), else English, as W
 language, one per call under way (at most 16), since starting one costs ~200 ms and a kept one reads a 420×120 crop in ~40 ms.
 Pictures up to 1200×1200 are read at twice their size; words below confidence 30 are left out; `line` counts Tesseract's text lines.
 Tesseract prints `ObjectCache` warnings when the process exits with engines alive: harmless.
+
+## ax
+
+`ax_atspi.c`: `ax.h` over AT-SPI (libatspi, synchronous D-Bus calls, no GLib main loop needed; one lock around libatspi, which is
+not thread-safe) and xcb (window stacking, active window, `_NET_WM_PID`). Strings stay UTF-16 (`uint16_t`), as on Windows.
+
+**Session.** Every process of a screen must share one accessibility bus: `eval "$(Sources/Linux/scripts/a11y-session.sh 61)"` starts
+(once) a D-Bus session bus, `at-spi-bus-launcher`, `at-spi2-registryd` (started directly: its D-Bus activation passes
+`--use-gnome-session`, which exits without GNOME) and sets `org.a11y.Status.IsEnabled`, then prints `DISPLAY`,
+`DBUS_SESSION_BUS_ADDRESS`, `AT_SPI_BUS_ADDRESS` and `ACCESSIBILITY_ENABLED=1`. Start Chromium, Hover and Freefall with that
+environment. Chromium needs `--force-renderer-accessibility` (with it the page tree is there ~0.5 s after launch, as soon as the page
+shows); without the bus at launch it exposes nothing, and it does not pick a bus up later.
+
+**Handles.** `hwnd` = X11 window id. Top-level frames (role frame/window/dialog whose parent is the application) are matched to the
+client window of the same `_NET_WM_PID` with the most overlap; other elements have 0. `hv_ax_window` does the reverse. The parent of
+a top-level frame is its application element (as on the Mac); the application has no parent.
+
+**hv_ax_at.** The top viewable client window under the point (`_NET_CLIENT_LIST_STACKING`) → its application (by pid) → its frame →
+`get_accessible_at_point` (screen coordinates). Chromium answers a hit test from a cache of its last one and corrects it
+asynchronously, so the first answer at a new point can be a container or a hidden node: the result is moved up to a showing element
+that holds the point, then down by children's extents (last child first). Text or an image inside a button, checkbox, radio, tab,
+menu item, slider or text field gives the control (UIA hides those children); text inside a link stays text, as UIA gives it.
+Without X, the active frame holding the point is used.
+
+**hv_ax_focused.** The active X window's frame, then a Collection match on FOCUSED; the last match in tree order (Chromium leaves
+FOCUSED on the document around a focused field). No focused element: the frame.
+
+**Roles → UIA control types.** push/toggle button → Button; check box → CheckBox; combo box → ComboBox; entry, password text,
+text, terminal → Edit; link → Hyperlink; image/icon/canvas → Image; list item → ListItem; list/list box → List; menu → Menu;
+menu item (all kinds, including a select's options) → MenuItem; progress/level bar → ProgressBar; radio → RadioButton; scroll bar,
+slider, spin button, status bar, page tab list (Tab), page tab (TabItem), tool bar, tool tip, tree, tree item, separator: their UIA
+type; static/label/caption → Text; table → Table (DataGrid for ARIA grid/treegrid); row and cell → DataItem; headers → HeaderItem;
+documents → Document; top-level frame/window/dialog → Window, nested ones and panes, iframes, application → Pane; heading,
+paragraph, section, landmarks, forms and other containers → Group; anything else → Custom.
+
+**Other fields.** `aria_role`: first word of `xml-roles`, else heading/document/dialog/alertdialog/searchbox as Chromium's UIA gives
+them. `aria_properties`: `checked`, `expanded`, `selected`, `multiline`, `readonly`, `required`, `disabled`, `level` from states and
+attributes, `;`-separated. `automation_id`: AT-SPI accessible id, else the DOM `id` attribute. `class_name`: the `class` attribute
+(DOM classes; Views class names for Chromium's own UI). `help`: description, else placeholder. `offscreen` = not SHOWING;
+`password` = role password text or `text-input-type=password`; `dialog` = dialog/alert role or ARIA dialog.
+
+**Patterns.** Invoke: default action press/click/jump/activate, not on text fields or toggles. Toggle: check box, toggle button,
+check menu item or CHECKABLE (not radios). Select: SELECTABLE, radios. Expand: EXPANDABLE. Value: EditableText, text fields,
+documents (value = address, from the document's `URI`/`DocURL`), combo boxes (value = the selected option); read-only unless
+EDITABLE. Range: the Value interface outside text fields. Text: text fields, documents, editable text. ScrollItem: any element with a
+Component. LegacyAction: any default action but `doDefault`/`showContextMenu`. Window/Modal: top-level frames.
+
+**Deviations from Windows.**
+- `hv_ax_set_value` on a text field: Chromium has no EditableText, so the field is focused, its text selected and the new text
+  typed through AT-SPI's key synthesis (XTest), only when the field's window is the active one (else HV_NONE); the call returns once
+  the field reads the new text (else HV_UNREADABLE). It moves the focus, which UIA's SetValue does not. Sliders take a number.
+- `hv_ax_focus` and `hv_ax_select` wait (up to the timeout) until Chromium reports the focus or selection, as it applies them
+  asynchronously; pressing does not wait.
+- Link values (their URL) are not given: Value is not offered on links.
+- Statuses: libatspi keeps only the D-Bus error message: "object … does not exist", an unknown bus name or a disconnection →
+  HV_GONE; an unknown method → HV_NONE; anything else, including timeouts → HV_UNREADABLE. A call to a hung application can take
+  up to twice `hv_ax_timeout` (libatspi pings the application after a timeout). No bus at `hv_ax_start` → false, and every call is
+  HV_UNREADABLE.
+- libatspi's property cache is turned off (only interfaces are cached): its updates come from events we do not run a loop for.
 
 ## From the Swift side
 

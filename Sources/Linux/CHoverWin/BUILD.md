@@ -34,3 +34,19 @@ In Package.swift, for example:
 
 `cd test && make && ./run.sh` (or `make check`); `make CC=clang` for clang. They build with `-fsanitize=address,undefined`, start
 Xvfb on `:62` when it is not running (`DISPLAY_TEST` picks another), and need network for nothing.
+
+## ax
+
+`ax_atspi.c` implements `ax.h` over AT-SPI (libatspi) and xcb.
+
+- Build packages: `libatspi2.0-dev libxcb1-dev`. Run: `at-spi2-core` (bus launcher and registry) and `dbus-x11`; start the session
+  with `../scripts/a11y-session.sh <display>` (see NOTES.md, "ax").
+- C flags: `$(pkg-config --cflags atspi-2 gobject-2.0 xcb)`, that is `-I/usr/include/at-spi-2.0 -I/usr/include/dbus-1.0
+  -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include`. Fine with
+  `-std=c11` (GLib's `g_autoptr` only needs a GNU-compatible compiler, as gcc and clang are).
+- Link: `-latspi -lgobject-2.0 -lglib-2.0 -ldbus-1 -lxcb`; pkg-config: `atspi-2 gobject-2.0 xcb`.
+- Package.swift: add those include paths to `unsafeFlags` and `"atspi", "gobject-2.0", "glib-2.0", "dbus-1", "xcb"` to the linked
+  libraries.
+- Test: `test/ax/run-tests.sh [display]` (default `:61`) builds `ax_test`, starts Xvfb, openbox, the accessibility session and
+  Playwright's Chromium on `test/ax/page.html`, then runs the checks; needs `xvfb openbox xdotool x11-utils` and Playwright in
+  `~/pw` (`PLAYWRIGHT_PYTHON` picks another interpreter). `test/ax/dump_tree.py` prints the AT-SPI tree (system `python3-pyatspi`).
