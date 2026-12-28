@@ -15,6 +15,7 @@ struct HVElement {
 };
 
 typedef struct { double x, y, w, h; } Rect;
+typedef struct { AtspiAccessible *frame; Rect r; } Known;
 
 enum { kMaxChildren = 5000, kMaxDepth = 64 };
 
@@ -29,7 +30,8 @@ enum {
 static GRecMutex lock;
 static bool ready;
 static int timeout_ms = 1000;
-static GHashTable *pids;  // bus name -> pid
+static GHashTable *pids;    // bus name -> pid
+static GHashTable *frames;  // X window -> Known: finding a window's frame takes a dozen calls
 
 static xcb_connection_t *xc;
 static xcb_window_t xroot;
@@ -86,7 +88,7 @@ static glong chars_before(const char *text, int32_t units) {
 static HVElement *wrap(AtspiAccessible *a) {
   // Without our own event loop libatspi's cache would go stale: read everything but the interfaces live.
   AtspiObject *o = ATSPI_OBJECT(a);
-  if (o->app && o->app->cache != ATSPI_CACHE_INTERFACES) atspi_accessible_set_cache_mask(a, ATSPI_CACHE_INTERFACES);
+  if (o->app) o->app->cache = ATSPI_CACHE_INTERFACES;
   HVElement *h = malloc(sizeof *h);
   if (!h) abort();
   h->a = a;
@@ -293,18 +295,36 @@ static HVStatus x_rect(xcb_window_t w, Rect *r, bool *viewable) {
   return s;
 }
 
+static void forget(gpointer known) {
+  g_object_unref(((Known *)known)->frame);
+  g_free(known);
+}
+
 static HVStatus frame_of_window(xcb_window_t w, AtspiAccessible **out) {
   *out = NULL;
   Rect r;
   bool viewable;
   HVStatus s = x_rect(w, &r, &viewable);
-  if (s != HV_OK) return s;
+  if (s != HV_OK) {
+    g_hash_table_remove(frames, GUINT_TO_POINTER(w));
+    return s;
+  }
+  Known *known = g_hash_table_lookup(frames, GUINT_TO_POINTER(w));
+  AtspiRole role;
+  if (known && !memcmp(&known->r, &r, sizeof r) && role_of(known->frame, &role) == HV_OK) {
+    *out = g_object_ref(known->frame);
+    return HV_OK;
+  }
   int32_t pid = x_pid(w);
   if (!pid) return HV_NONE;
   AtspiAccessible *app = NULL;
   if ((s = app_of_pid(pid, &app)) != HV_OK) return s;
   s = frame_matching(app, r, out);
   g_object_unref(app);
+  if (s != HV_OK) return s;
+  known = g_new(Known, 1);
+  *known = (Known){g_object_ref(*out), r};
+  g_hash_table_insert(frames, GUINT_TO_POINTER(w), known);
   return s;
 }
 
@@ -413,6 +433,12 @@ static bool presentational(AtspiRole r) {
   }
 }
 
+// What a control may hold that UI Automation shows as the control itself.
+static bool leaf(AtspiRole r) {
+  return r == ATSPI_ROLE_STATIC || r == ATSPI_ROLE_LABEL || r == ATSPI_ROLE_IMAGE || r == ATSPI_ROLE_ICON || r == ATSPI_ROLE_CAPTION ||
+         r == ATSPI_ROLE_TEXT;
+}
+
 // The last showing child of `a` that holds the point: drawn over its siblings.
 static AtspiAccessible *child_holding(AtspiAccessible *a, double x, double y) {
   int n = 0;
@@ -451,14 +477,23 @@ static HVStatus hit(AtspiAccessible *frame, double x, double y, AtspiAccessible 
     g_object_unref(e);
     e = up;
   }
+  AtspiRole role = ATSPI_ROLE_INVALID;
+  if (role_of(e, &role) == HV_OK && presentational(role)) {
+    *out = e;
+    return HV_OK;
+  }
   for (int depth = 0; depth < kMaxDepth; depth++) {
     AtspiAccessible *c = child_holding(e, x, y);
     if (!c) break;
     g_object_unref(e);
     e = c;
   }
+  if (role_of(e, &role) != HV_OK || !leaf(role)) {
+    *out = e;
+    return HV_OK;
+  }
   AtspiAccessible *up = g_object_ref(e);
-  for (int k = 0; k < 3; k++) {
+  for (int k = 0; k < 2; k++) {
     AtspiAccessible *next = NULL;
     AtspiRole r;
     if (parent_of(up, &next) != HV_OK || !next) { g_clear_object(&next); break; }
@@ -773,8 +808,11 @@ static HVStatus do_action(AtspiAccessible *a, int i) {
 
 static HVStatus press(AtspiAccessible *a) {
   AtspiAction *act = atspi_accessible_get_action_iface(a);
-  int n = act ? atspi_action_get_n_actions(act, NULL) : 0;
+  GError *err = NULL;
+  int n = act ? atspi_action_get_n_actions(act, &err) : 0;
   g_clear_object(&act);
+  HVStatus gone = take(&err);
+  if (gone != HV_OK) return gone;
   for (int i = 0; i < n; i++) {
     char *name = action_name(a, i);
     bool usable = name && !any_of(name, kNoActions);
@@ -942,6 +980,13 @@ static HVStatus select_range(AtspiAccessible *a, int32_t start, int32_t length) 
       s = take(&e);
       if (s == HV_OK && !done) s = HV_NONE;
     }
+    // Chromium moves the selection asynchronously: answer once it reads back.
+    for (int waited = 0; s == HV_OK; waited += 10) {
+      gint a0 = -1, b0 = -1;
+      if (selection_chars(t, &a0, &b0) == HV_OK && a0 == from && b0 == to) break;
+      if (waited > timeout_ms) s = HV_UNREADABLE;
+      else g_usleep(10000);
+    }
   }
   g_free(text);
   g_object_unref(t);
@@ -972,6 +1017,7 @@ static void start_once(void) {
   atspi_set_main_context(g_main_context_new());
   atspi_set_timeout(timeout_ms, timeout_ms);
   pids = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  frames = g_hash_table_new_full(NULL, NULL, NULL, forget);
   ready = true;
 }
 
@@ -1196,13 +1242,23 @@ HVStatus hv_ax_press(HVElement *h) {
 HVStatus hv_ax_focus(HVElement *h) {
   if (!hv_ax_start()) return HV_UNREADABLE;
   LOCKED;
+  AtspiStateSet *st;
+  HVStatus s = states_of(h->a, &st);
+  if (s != HV_OK) return s;
+  bool focusable = atspi_state_set_contains(st, ATSPI_STATE_FOCUSABLE);
+  g_object_unref(st);
   AtspiComponent *c = atspi_accessible_get_component_iface(h->a);
-  if (!c) return HV_NONE;
+  if (!c || !focusable) { g_clear_object(&c); return HV_NONE; }
   GError *e = NULL;
   gboolean done = atspi_component_grab_focus(c, &e);
   g_object_unref(c);
-  HVStatus s = take(&e);
-  return s == HV_OK && !done ? HV_NONE : s;
+  if ((s = take(&e)) != HV_OK || !done) return s == HV_OK ? HV_NONE : s;
+  // The focus moves asynchronously: answer once it has.
+  for (int waited = 0; !has_state(h->a, ATSPI_STATE_FOCUSED); waited += 10) {
+    if (waited > timeout_ms) return HV_UNREADABLE;
+    g_usleep(10000);
+  }
+  return HV_OK;
 }
 
 HVStatus hv_ax_scroll_to(HVElement *h) {
