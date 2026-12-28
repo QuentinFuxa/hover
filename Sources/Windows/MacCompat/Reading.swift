@@ -4,6 +4,21 @@ import Foundation
     import WinSDK
 #endif
 
+#if os(Linux)
+    private typealias Wide = WideText
+
+    /// As Windows' own, for the scalars of image.h: freed with `free`.
+    private func _wcsdup(_ text: UnsafePointer<wchar_t>) -> UnsafeMutablePointer<wchar_t>? {
+        var count = 1
+        while text[count - 1] != 0 { count += 1 }
+        let copy = malloc(count * MemoryLayout<wchar_t>.size)?.assumingMemoryBound(to: wchar_t.self)
+        copy?.update(from: text, count: count)
+        return copy
+    }
+#else
+    private typealias Wide = UTF16
+#endif
+
 // Vision's text recognition over the OCR that comes with Windows, and NaturalLanguage's guess of a language.
 
 public final class VNRecognizedText: Sendable {
@@ -29,17 +44,6 @@ public final class VNRecognizeTextRequest {
 
 public struct VNError: Error {}
 
-#if os(Linux)
-    /// As Windows' own, for the UTF-16 strings of image.h: freed with `free`.
-    private func _wcsdup(_ text: UnsafePointer<UInt16>) -> UnsafeMutablePointer<UInt16>? {
-        var count = 0
-        while text[count] != 0 { count += 1 }
-        let copy = malloc((count + 1) * 2)?.assumingMemoryBound(to: UInt16.self)
-        copy?.update(from: text, count: count + 1)
-        return copy
-    }
-#endif
-
 public final class VNImageRequestHandler {
     private let image: CGImage
     public init(cgImage: CGImage) { image = cgImage }
@@ -48,7 +52,7 @@ public final class VNImageRequestHandler {
         let whole = image.copied()
         for request in requests {
             var words: UnsafeMutablePointer<HVWord>?
-            let tags = request.recognitionLanguages.map { $0.withCString(encodedAs: UTF16.self) { _wcsdup($0) } }
+            let tags = request.recognitionLanguages.map { $0.withCString(encodedAs: Wide.self) { _wcsdup($0) } }
             defer { for t in tags { free(t) } }
             var list = tags.map { UnsafePointer($0) } + [nil]
             let count = hv_ocr(whole.base, Int32(whole.width), Int32(whole.height), &list, &words)
@@ -74,7 +78,11 @@ public final class VNImageRequestHandler {
             line = []
         }
         for w in words {
-            let text = withUnsafeBytes(of: w.text) { String(decodingCString: $0.bindMemory(to: UInt16.self).baseAddress!, as: UTF16.self) }
+            #if os(Linux)
+                let text = withUnsafeBytes(of: w.text) { String(decodingCString: $0.bindMemory(to: wchar_t.self).baseAddress!, as: Wide.self) }
+            #else
+                let text = withUnsafeBytes(of: w.text) { String(decodingCString: $0.bindMemory(to: UInt16.self).baseAddress!, as: UTF16.self) }
+            #endif
             let word = Word(text: text, box: CGRect(x: CGFloat(w.x), y: CGFloat(w.y), width: CGFloat(w.width), height: CGFloat(w.height)))
             // Windows makes one line of two buttons side by side, or of the cells of a table.
             if w.line != number || line.last.map({ word.box.minX - $0.box.maxX > 1.1 * max($0.box.height, word.box.height) }) == true { close() }

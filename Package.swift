@@ -80,12 +80,16 @@ let package = Package(
         "simd", "SwiftUI", "UniformTypeIdentifiers", "VideoToolbox", "Vision",
     ]
     let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
-    // AT-SPI's headers, as `pkg-config --cflags atspi-2` gives them on Ubuntu.
-    let atspi = [
-        "/usr/include/at-spi-2.0", "/usr/include/dbus-1.0", "/usr/lib/x86_64-linux-gnu/dbus-1.0/include", "/usr/lib/aarch64-linux-gnu/dbus-1.0/include",
-        "/usr/include/glib-2.0", "/usr/lib/x86_64-linux-gnu/glib-2.0/include", "/usr/lib/aarch64-linux-gnu/glib-2.0/include",
+    // The C helpers' headers and libraries, as `pkg-config` gives them on Ubuntu (Sources/Linux/CHoverWin/test/Makefile has the list).
+    let headers = [
+        "/usr/include/libpng16", "/usr/include/webp", "/usr/include/freetype2", "/usr/include/leptonica", "/usr/include/at-spi-2.0",
+        "/usr/include/dbus-1.0", "/usr/lib/x86_64-linux-gnu/dbus-1.0/include", "/usr/lib/aarch64-linux-gnu/dbus-1.0/include", "/usr/include/glib-2.0",
+        "/usr/lib/x86_64-linux-gnu/glib-2.0/include", "/usr/lib/aarch64-linux-gnu/glib-2.0/include",
     ]
-    let libraries = ["curl", "jpeg", "png", "tesseract", "atspi", "dbus-1", "gobject-2.0", "glib-2.0", "X11", "Xfixes"]
+    let libraries = [
+        "curl", "jpeg", "png16", "webp", "X11", "Xfixes", "Xcomposite", "fontconfig", "freetype", "tesseract", "atspi", "dbus-1", "gobject-2.0",
+        "glib-2.0", "pthread", "m",
+    ]
     package.products = [.executable(name: "hover-run", targets: ["HoverRun"])]
     package.targets =
         [
@@ -93,7 +97,7 @@ let package = Package(
             .systemLibrary(name: "CX11", path: "Sources/Linux/CX11"),
             .target(
                 name: "CHoverWin", path: "Sources/Linux/CHoverWin", exclude: ["test", "NOTES.md", "BUILD.md"],
-                cSettings: [.unsafeFlags(atspi.flatMap { ["-isystem", $0] })], linkerSettings: libraries.map { .linkedLibrary($0) }),
+                cSettings: [.unsafeFlags(["-std=c11"] + headers.flatMap { ["-isystem", $0] })], linkerSettings: libraries.map { .linkedLibrary($0) }),
             // The files over Win32 are replaced by those of MacCompat/Linux.
             .target(
                 name: "MacCompat", dependencies: ["Carbon", "CHoverWin", "CX11"], path: "Sources/Windows/MacCompat",
