@@ -161,6 +161,17 @@ static void test_websocket_unsupported(void) {
   assert(s.done != 0 && s.count == 2);
 }
 
+/// Eight streams at once share the connection cache: each gets all of its pieces.
+static void test_parallel(void) {
+  Seen s[8];
+  HVHttp *x[8];
+  for (int i = 0; i < 8; i++) x[i] = start(&s[i], L"GET", L"/stream", NULL, NULL, 5000, 0);
+  for (int i = 0; i < 8; i++) {
+    wait_freed(&s[i], x[i]);
+    assert(s[i].done == 0 && s[i].body_length == 45);
+  }
+}
+
 int main(void) {
   int out[2];
   assert(pipe(out) == 0);
@@ -181,6 +192,7 @@ int main(void) {
   test_timeout();
   test_refused();
   test_websocket_unsupported();
+  test_parallel();
   kill(server, SIGTERM);
   waitpid(server, NULL, 0);
   return 0;
