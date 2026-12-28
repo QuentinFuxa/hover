@@ -7,8 +7,9 @@ import Foundation
 //   HOLO_BASE_URL=http://host:8000/v1 [HOLO_BASE_KEY=...] [HOVER_AX=on] \
 //   hover-run --task TEXT [--model holo4-27b-hover] [--seconds 300] [--log-dir DIR] [--log-level debug|metrics|off]
 //
-// Every question Hover asks is answered yes. It ends when the task is done, answered, failed, or asks the user something, or when
-// the time is up. Exit code 0: completed or answered; 1: failed or asked; 2: timeout. The last line of stdout is a JSON summary.
+// Every question Hover asks is answered yes, and recorded: those before an action, and up to `maxReplies` that end its answer (an order
+// to confirm), as a user would type "Yes." under it. It ends when the task is done, answered or failed, or when the time is up.
+// Exit code 0: completed or answered; 1: failed, or still asking; 2: timeout. The last line of stdout is a JSON summary.
 
 let args = Array(CommandLine.arguments.dropFirst())
 func option(_ name: String) -> String? {
@@ -35,12 +36,14 @@ guard CGDisplayBounds(CGMainDisplayID()).width > 0 else {
 /// What a run ends with.
 enum Outcome: String { case completed, answered, failed, asked, timeout }
 
+let maxReplies = 3
+
 @MainActor func run() async -> (outcome: Outcome, text: String, asked: [String], log: URL?) {
     let agent = Agent()
     if let model = option("model") { agent.settings.model = model }
     agent.settings.background = false
     agent.prepare()
-    var asked: [String] = []
+    var asked: [String] = [], replies = 0
     // A user who says yes to everything: the benchmark's pages are its own.
     agent.asks.standIn = {
         asked.append($0.text)
@@ -56,9 +59,13 @@ enum Outcome: String { case completed, answered, failed, asked, timeout }
         agent.onPhase = { phase in
             switch phase {
             case .completed: end(.completed)
+            case .finished(let answer) where ReplyPolicy.asksBack(answer):
+                asked.append(answer)
+                guard replies < maxReplies else { return end(.asked, answer) }
+                replies += 1
+                Task { @MainActor in agent.start("Yes.", replying: true) }
             case .finished(let answer): end(.answered, answer)
             case .failed(let why): end(.failed, why)
-            case .asks(let question): end(.asked, question)
             default: break
             }
         }

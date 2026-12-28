@@ -79,7 +79,7 @@ public func AXUIElementCreateApplication(_ pid: pid_t) -> AXUIElement { AXUIElem
 #if os(Linux)
     /// `HOVER_AX=on` reads the apps through AT-SPI. Off, the default, every app answers that it shows nothing: never that it cannot be
     /// read, which would hide its windows.
-    let accessibilityOn = ProcessInfo.processInfo.environment["HOVER_AX"] == "on"
+    public let accessibilityOn = ProcessInfo.processInfo.environment["HOVER_AX"] == "on"
 
     /// Linux asks for no permission to read or drive the user's apps.
     public func AXIsProcessTrusted() -> Bool { !accessibilityOn || hv_ax_start() }
