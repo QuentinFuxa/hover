@@ -35,7 +35,9 @@
         /// Those held now: `control` is Ctrl, `option` is Alt and `command` the Super key.
         public var modifierFlags: ModifierFlags {
             let mask = Self.pointerState().mask
-            let pairs: [(UInt32, ModifierFlags)] = [(UInt32(ShiftMask), .shift), (UInt32(ControlMask), .control), (UInt32(Mod1Mask), .option), (UInt32(Mod4Mask), .command)]
+            let pairs: [(UInt32, ModifierFlags)] = [
+                (UInt32(ShiftMask), .shift), (UInt32(ControlMask), .control), (UInt32(Mod1Mask), .option), (UInt32(Mod4Mask), .command),
+            ]
             return pairs.reduce(into: ModifierFlags()) { if mask & $1.0 != 0 { $0.insert($1.1) } }
         }
 

@@ -1,6 +1,5 @@
 """A local server for test_http: prints its port, then answers until it is killed."""
 
-import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 

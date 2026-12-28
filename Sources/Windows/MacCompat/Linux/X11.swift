@@ -39,7 +39,8 @@
         private static func raw(_ d: OpaquePointer, _ w: Window, _ name: String) -> (format: Int32, items: Int, data: UnsafeMutablePointer<UInt8>)? {
             var type: Atom = 0, format: Int32 = 0, count: UInt = 0, after: UInt = 0
             var data: UnsafeMutablePointer<UInt8>?
-            guard XGetWindowProperty(d, w, atom(d, name), 0, 1 << 16, 0, 0 /* AnyPropertyType */, &type, &format, &count, &after, &data) == 0,
+            let anyPropertyType: Atom = 0
+            guard XGetWindowProperty(d, w, atom(d, name), 0, 1 << 16, 0, anyPropertyType, &type, &format, &count, &after, &data) == 0,
                 let data
             else { return nil }
             guard count > 0 else {

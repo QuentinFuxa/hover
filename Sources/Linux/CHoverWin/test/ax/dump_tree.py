@@ -7,8 +7,25 @@ import sys
 
 import pyatspi
 
-KEPT_STATES = {"focused", "focusable", "checked", "checkable", "selected", "selectable", "expandable", "expanded",
-               "editable", "enabled", "showing", "visible", "multi-line", "active", "modal", "defunct", "indeterminate"}
+KEPT_STATES = {
+    "focused",
+    "focusable",
+    "checked",
+    "checkable",
+    "selected",
+    "selectable",
+    "expandable",
+    "expanded",
+    "editable",
+    "enabled",
+    "showing",
+    "visible",
+    "multi-line",
+    "active",
+    "modal",
+    "defunct",
+    "indeterminate",
+}
 
 
 def describe(node: pyatspi.Accessible) -> str:
@@ -23,7 +40,9 @@ def describe(node: pyatspi.Accessible) -> str:
         actions = [action.getName(i) for i in range(action.nActions)]
     except NotImplementedError:
         actions = []
-    attrs = {k: v for k, v in (a.split(":", 1) for a in node.getAttributes()) if k in ("tag", "xml-roles", "id", "class")}
+    attrs = {
+        k: v for k, v in (a.split(":", 1) for a in node.getAttributes()) if k in ("tag", "xml-roles", "id", "class")
+    }
     return f"{node.getRoleName()} {node.name!r} {box} {states} {actions} {attrs}"
 
 

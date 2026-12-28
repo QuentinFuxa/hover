@@ -458,7 +458,8 @@ private func value(_ element: AXUIElement, _ e: OpaquePointer, _ i: ElementInfo,
         case .point(let p):
             return SetWindowPos(hwnd, nil, Int32(p.x - (seen.minX - whole.minX)), Int32(p.y - (seen.minY - whole.minY)), 0, 0, quiet | UINT(SWP_NOSIZE))
         case .size(let s):
-            return SetWindowPos(hwnd, nil, 0, 0, Int32(s.width + whole.width - seen.width), Int32(s.height + whole.height - seen.height), quiet | UINT(SWP_NOMOVE))
+            let width = Int32(s.width + whole.width - seen.width), height = Int32(s.height + whole.height - seen.height)
+            return SetWindowPos(hwnd, nil, 0, 0, width, height, quiet | UINT(SWP_NOMOVE))
         default: return false
         }
     }

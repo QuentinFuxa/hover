@@ -20,7 +20,10 @@ def chunks(name: str, arguments: dict) -> list[dict]:
     call = {"index": 0, "id": "call_1", "type": "function", "function": {"name": name, "arguments": ""}}
     pieces = [text[i : i + 8] for i in range(0, len(text), 8)]
     out = [{"choices": [{"index": 0, "delta": {"role": "assistant", "tool_calls": [call]}}]}]
-    out += [{"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": p}}]}}]} for p in pieces]
+    out += [
+        {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": p}}]}}]}
+        for p in pieces
+    ]
     out.append({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]})
     return out
 
@@ -39,17 +42,31 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         tools = [t["function"]["name"] for t in request.get("tools", [])]
-        LOG.info("POST %s model=%s stream=%s tools=%s", self.path, request.get("model"), request.get("stream"), tools[:6])
+        LOG.info(
+            "POST %s model=%s stream=%s tools=%s", self.path, request.get("model"), request.get("stream"), tools[:6]
+        )
         if "click" in tools:
             calls["agent"] += 1
-            events = chunks("click", CLICK) if calls["agent"] == 1 else chunks("answer", {"text": "Clicked the button."})
+            events = (
+                chunks("click", CLICK) if calls["agent"] == 1 else chunks("answer", {"text": "Clicked the button."})
+            )
         elif name := next((t for t in tools if t in REPLIES), None):
             events = chunks(name, REPLIES[name])
         else:
             events = [{"choices": [{"index": 0, "delta": {"content": "no"}, "finish_reason": "stop"}]}]
         if not request.get("stream"):
             delta = events[0]["choices"][0]["delta"]
-            body = json.dumps({"choices": [{"index": 0, "message": {"role": "assistant", "content": delta.get("content", "no")}, "finish_reason": "stop"}]}).encode()
+            body = json.dumps(
+                {
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {"role": "assistant", "content": delta.get("content", "no")},
+                            "finish_reason": "stop",
+                        }
+                    ]
+                }
+            ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
