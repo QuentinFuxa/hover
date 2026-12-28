@@ -2,7 +2,7 @@
 SRC_DIR := ..
 CC ?= cc
 LIBS :=
-PKGS :=
+PKGS := libcurl
 CFLAGS ?= -std=c11 -O1 -g -Wall -Wextra -fno-omit-frame-pointer
 SAN ?= -fsanitize=address,undefined
 LDFLAGS ?= -fuse-ld=bfd  # Swift's clang defaults to gold, which warns about ASan symbols
