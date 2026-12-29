@@ -12,7 +12,6 @@ public enum HServer: String, Sendable, CaseIterable {
 
     static func isH(_ url: URL?) -> Bool { url?.host.map { $0 == "hcompany.ai" || $0.hasSuffix(".hcompany.ai") } == true }
 
-    /// Names Hover to H's servers, as H's other apps do, so H can count what comes from it. No other server gets this.
     static func identify(_ request: inout URLRequest) {
         guard isH(request.url) else { return }
         request.setValue("hover", forHTTPHeaderField: "X-HCompany-Client-Name")
