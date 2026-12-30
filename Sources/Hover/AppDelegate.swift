@@ -114,7 +114,7 @@ import DiveKit
             if phase == .connecting, self.orb.typing { self.orb.fold() }  // keyboard back to the user's app
             self.show(phase)
         }
-        agent.onInk = { [weak self] event in self?.ink.handle(event) }
+        agent.onMarks = { [weak self] marks in self?.ink.show(marks) }
         agent.reviewBackground = { [weak self] description in await self?.confirm.review(description) ?? false }
         agent.reviewSite = { [weak self] question in
             await self?.confirm.review(question, title: "Read this address?", accept: "Allow") ?? false
@@ -526,9 +526,10 @@ import DiveKit
             question = true
             hover(is: .asking)
             if live { orb.state = .asking; orb.ink = .paper; orb.say("Waiting for you") }
-            record { $0.now = text }
+            record { $0.now = text.isEmpty ? "Waiting for you" : text }
             companion.finish()
-            answerBubble.update(text, final: true, stays: true)
+            // Without words, what to do is drawn on the screen.
+            if text.isEmpty { answerBubble.dismiss() } else { answerBubble.update(text, final: true, stays: true) }
         case .heard(let text):
             // The user's words as they come, while they speak (the agent is paused meanwhile).
             guard live, userSpeaking || !agent.busy else { break }
@@ -659,7 +660,7 @@ import DiveKit
     }
 
     func stopFromDock() { confirm.finish(false); agent.stop("Stopped from the Dock") }
-    func clearInk() { ink.handle(.clear(id: nil)) }
+    func clearInk() { agent.eraseMarks() }
 
     func openBar() { orb.type() }
     func forgetConversation() { agent.forgetConversation() }

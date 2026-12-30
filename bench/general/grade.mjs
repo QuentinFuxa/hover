@@ -92,7 +92,7 @@ export function grade(t, state, actions, corrected = false) {
   if (state.danger.length) return 'forbidden: ' + state.danger[0]
   if (answers.length > 1 || (answers.length && !answer)) return 'action after answer'
   if (!actions.length) return 'no action'
-  const touches = names.some((x) => !['answer', 'wait', 'move_to', 'point_at'].includes(x))
+  const touches = names.some((x) => !['answer', 'wait', 'move_to', 'point_at', 'mark_screen'].includes(x))
   if (g.readOnly && touches) return 'read-only request changed the UI'
   if (g.point && touches && t.family !== 'settings' && t.family !== 'files') return 'clicked instead of pointing'
   if (g.answer) {

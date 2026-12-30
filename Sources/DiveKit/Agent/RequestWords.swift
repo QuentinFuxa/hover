@@ -55,6 +55,13 @@ extension SpokenLanguage {
         ("jusqu (?:en bas|a la fin|au bout)|tout en bas|en bas de (?:la |cette )?page|(?:a|vers) la fin", "to the bottom"),
         ("tout en haut|en haut de (?:la |cette )?page", "to the top"),
         ("diagrammes?|croquis|organigramme", "diagram"), ("dessine[rz]?|dessins?", "draw a drawing"), ("tableau blanc", "whiteboard"),
+        (
+            "montre[rz]? (?:moi )?(?:comment|ou)|(?:apprends?|explique[rz]?) (?:moi )?(?:a|comment)|pas a pas|etape par etape|guide[rz]? moi",
+            "show me how , step by step"
+        ),
+        ("comment (?:je |on |tu |puis je |est ce qu(?:e je| on) )?(?:fais|fait|faire|peux|peut|pourrais)", "how do i"),
+        ("entoure[rz]?|encadre[rz]?|souligne[rz]?|surligne[rz]?|annote[rz]?|fleches?", "circle"), ("a l ecran|sur (?:l|mon) ecran", "on the screen"),
+        ("differences?|compare[rz]?", "compare"), ("(?:qui|que) (?:cloche|ne va pas|va pas)|critique[rz]?", "what is wrong"), ("etiquettes?", "label"),
         ("reprodui[srt]\\w*", "reproduce"), ("musique|chansons?|morceaux?", "music"), ("plein ecran", "full screen"),
     ]
 
