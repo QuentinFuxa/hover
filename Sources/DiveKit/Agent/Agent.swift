@@ -48,6 +48,8 @@ import ImageIO
         public var hybridControls = Preferences.hybridControls
         /// Local task state, foreground write checks and action receipts.
         public var taskEvidence = Preferences.taskEvidence
+        /// Holo may click a control it has not seen yet by its name (`NamedClick`).
+        public var namedClicks = Preferences.namedClicks
         /// Give a single weak visual signal a fast re-check before switching on reasoning.
         public var adaptiveThinking = Preferences.adaptiveThinking
         /// Start a provisional call while the live screen settles after an action.
@@ -1917,6 +1919,7 @@ import ImageIO
         var notes0 = Self.hints(for: request + Self.pageInFront())
         let looksOnly = LookOnly.asks(request, after: messages)
         if looksOnly { notes0.insert(LookOnly.hint, at: 0) }
+        if !namedClicks().isEmpty { notes0.append(NamedClick.hint) }
         if settings.makesTools, executor.background == nil {
             notes0.append(MadeTool.note)
             if inBrowser(), HiddenWindows.front == nil, GoogleSheet.inFront(pid: observationPID) { notes0.append(GoogleSheet.note) }
@@ -2214,7 +2217,9 @@ import ImageIO
 
             // An app or a page may have opened on another display: follow the focused window.
             if executor.background == nil,
-                turn.calls.contains(where: { ["open_app", "go_to_url", "click", "double_click", "hotkey", "press_keys", "write"].contains($0.name) })
+                turn.calls.contains(where: {
+                    ["open_app", "go_to_url", "click", NamedClick.name, "double_click", "hotkey", "press_keys", "write"].contains($0.name)
+                })
             {
                 let now = Displays.working()
                 if now != observed, Displays.all().count > 1 {
@@ -2265,7 +2270,8 @@ import ImageIO
             frame = next
             // Only zoom in on an actual target, never a stale focus left over from a previous action (e.g. after a
             // keyboard shortcut).
-            let targeted = turn.calls.last.map { RiskJudge.verbs.contains($0.name) || ["scroll", "drag", "drag_and_drop"].contains($0.name) } ?? false
+            let targeted =
+                turn.calls.last.map { RiskJudge.verbs.contains($0.name) || [NamedClick.name, "scroll", "drag", "drag_and_drop"].contains($0.name) } ?? false
             // A key acts on the whole window, not where the last click was.
             let aim = Self.onlyKeys(turn.calls.map(\.name)) ? nil : executor.focus
             let observedEffect: FrameDiff.Effect? =
@@ -2887,6 +2893,7 @@ import ImageIO
         }
         if turn.failed || turn.answer != nil { turn.outputs.append("skipped: an earlier call in this turn failed or answered"); return .next }
         run.cuts = 0
+        if call.name == NamedClick.name { return await clickNamed(call, c, &run, &turn) }
         // Ask about the concrete proposal, never classify a business
         // decision by the wording on a control. The ordinary safety
         // gates still apply even if the conditions are supported.
@@ -3947,6 +3954,79 @@ import ImageIO
         return await dispatch(call, context, &run, &turn)
     }
 
+    private func namedClicks() -> [[String: Any]] {
+        settings.namedClicks && settings.accessibility && settings.hybridControls && executor.background == nil ? [NamedClick.schema] : []
+    }
+
+    /// The control with this name in the app in front. A self-test sets it.
+    var named: @Sendable (String, pid_t, CGRect) -> NamedClick.Found = { NamedClick.find($0, pid: $1, display: $2) }
+
+    /// How long it is waited for (`NamedClick.patience`). A self-test shortens it.
+    var namedPatience = NamedClick.patience
+
+    /// `click_named`: waits for the control, then the click is checked on a new look, as if Holo had just made it.
+    private func clickNamed(_ call: HoloClient.ToolCall, _ c: StepContext, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult {
+        let name = (call.args["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        restartable = false; turn.ran = true
+        func refuse(_ why: String) -> CallResult {
+            log?.event("namedClickHeld", metrics: .init(step: run.step), debug: ["name": name, "why": why])
+            turn.outputs.append("✗ Not clicked: \(why) Look at the new screenshot.")
+            turn.failed = true
+            turn.needsFreshFrame = true
+            return .next
+        }
+        guard executor.background == nil, !name.isEmpty else { return refuse("click_named needs a name, and the app in front.") }
+        guard !NamedClick.needsLook(name) else { return refuse("“\(name.prefix(80))” may have an effect: see it before you click it.") }
+        emit(run.gen, .caption("Click · " + name))
+        var last: (frame: CGRect, pid: pid_t)?, why = "the screen could not be read.", blind: TimeInterval?
+        // Only the control has to be still, not the whole screen. A page or an app that loads is waited for.
+        var frame =
+            turn.navigated ? await settled(after: turn.touched, navigated: true, gen: run.gen, actionEnded: turn.actionEnded) : await look(run.gen)
+        let started = ProcessInfo.processInfo.systemUptime, limit = namedPatience(turn.navigated)
+        while true {
+            guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+            if !steering.isEmpty { turn.outputs.append("Not done: the user just spoke. Read their words first."); return .next }
+            if pausedSinceLook(&turn) { return .next }
+            guard await sensitive() == nil else { return refuse("this place is the user's alone.") }
+            if let now = frame, now.displayID == c.frame.displayID, let pid = observationPID {
+                let found = await Task.detached(priority: .userInitiated) { [named, bounds = now.bounds] in named(name, pid, bounds) }.value
+                switch found {
+                case .one(let control):
+                    let point = now.grid(NamedClick.aim(control))
+                    // The page or the app before may show the same name until the new one is there.
+                    let old = turn.touched && point.map { !ClickGuard.moved(seen: c.frame, now: now, x: Double($0.x), y: Double($0.y)) } ?? true
+                    let still = last.map { $0.frame == control.frame && $0.pid == pid } ?? false
+                    last = (control.frame, pid)
+                    // In the same page it may well have stayed: Holo named it after all.
+                    if old, turn.navigated || ProcessInfo.processInfo.systemUptime - started < NamedClick.stayPatience {
+                        why = "“\(name.prefix(80))” was already there before the last action."
+                    } else if still, let click = NamedClick.click(call, on: control, frame: now) {
+                        log?.event("namedClick", metrics: .init(step: run.step, ms: ms(since: started)), debug: ["name": name])
+                        let context = StepContext(client: c.client, frame: now, frontAtLook: pid, text: screenText(now.jpeg))
+                        if let check = await humanCheck(context, click, &run) {
+                            turn.outputs.append(HumanCheck.refusal)
+                            turn.failed = true
+                            turn.humanCheck = check
+                            return .next
+                        }
+                        return await dispatch(click, context, &run, &turn)
+                    }
+                case .not(let reason, let waits):
+                    (why, last, blind) = (reason, nil, nil)
+                    if !waits { return refuse(why) }
+                case .blind:
+                    let now = ProcessInfo.processInfo.systemUptime
+                    (why, last, blind) = ("the controls of this app cannot be read by their names. Click them on the screenshot.", nil, blind ?? now)
+                    if let blind, now - blind > NamedClick.blindPatience { return refuse(why) }
+                }
+            }
+            let waited = ProcessInfo.processInfo.systemUptime - started
+            if waited > limit { return refuse(why) }
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            frame = await look(run.gen)
+        }
+    }
+
     /// A tool call that acts on the screen: its lines adjusted, its target checked, then run.
     private func act(
         _ call: HoloClient.ToolCall, _ translated: HoloTools.Step, pointer: PointerAction?, checkCondition: Bool,
@@ -4661,7 +4741,7 @@ import ImageIO
             for: request + steerLog + Self.pageInFront(), displays: Displays.all().count,
             spreadsheet: sheetApp() != nil, finder: finderApp() != nil, app: eventsApp()?.bundleID,
             inFront: executor.background == nil)
-        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + liveTools() + extraTools() }
+        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + namedClicks() + liveTools() + extraTools() }
         let browser = executor.background.map { Browser.isBrowser($0.name) } ?? false
         return tools.filter {
             guard let function = $0["function"] as? [String: Any], let name = function["name"] as? String else { return false }
