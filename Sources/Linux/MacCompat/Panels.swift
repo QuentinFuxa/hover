@@ -579,15 +579,33 @@ public final class NSApplication: Sendable {
     /// First thing, on the main thread.
     public static func begin() {
         _ = hv_desktop()
+        hv_gnome_clean(CommandLine.unsafeArgv)
         guard hv_session() == HV_SESSION_NONE else { return }
         FileHandle.standardError.write(Data("Hover needs a desktop: it found no display.\n".utf8))
         exit(1)
     }
-    /// Hover could neither see the screen nor click on it here.
+    /// Hover can neither see the screen nor click on it by itself here: `WaylandAccess`.
     public static var isWayland: Bool { hv_session() == HV_SESSION_WAYLAND }
     public static func name(_ id: String) {}
 }
 public var NSApp: NSApplication? { .shared }
+
+/// What Hover may do on Wayland, by GNOME's extension.
+public enum WaylandExtension {
+    /// `newer`: installed since the user logged in, GNOME has not read it yet. `refused`: it does not work with this version of GNOME.
+    public enum State { case ready, off, newer, refused, otherDesktop }
+    public static var state: State {
+        switch Int(hv_gnome()) {
+        case HV_GNOME_OTHER: .otherDesktop
+        case HV_GNOME_OFF: .off
+        case HV_GNOME_LOGIN: .newer
+        case HV_GNOME_REFUSED: .refused
+        default: .ready
+        }
+    }
+    /// For this user. At once, or from the next login if it is new.
+    @discardableResult public static func turnOn() -> Bool { hv_gnome_enable() }
+}
 
 extension NSWorkspace {
     /// Animations off in the settings of the desktop. Asked once a second at most: this is read at each frame.

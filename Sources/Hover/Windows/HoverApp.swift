@@ -19,33 +19,30 @@
                 SettingsFile.open(URL.applicationSupportDirectory.appendingPathComponent("Hover/settings.plist"))
                 H.registerFonts()  // before any view is built
                 #if os(Linux)
-                    if NSApplication.isWayland {
-                        Task {
-                            await Dialog.tell(
-                                "Hover needs an X11 session",
-                                "This desktop runs on Wayland, which does not let Hover see the screen or click for you. Log out, choose a session named “Xorg” or “X11” with the gear of the login screen, then open Hover again."
-                            )
-                            NSApplication.shared.terminate(nil)
-                        }
+                    if NSApplication.isWayland, WaylandAccess.now != .ready {
+                        Task { if await WaylandAccess.asked() { start() } else { NSApplication.shared.terminate(nil) } }
                         exit(NSApplication.shared.run())
                     }
                 #endif
-                let app = AppDelegate()
-                delegate = app
-                NSApplication.willTerminate = {
-                    SystemCursor.hidden = false
-                    app.menuBarIcon?.remove()
-                    SettingsFile.current?.synchronize()
-                    if !NSApplication.isWindowsClosing { app.updates.finish() }
-                }
-                // From inside the loop, as everything that follows.
-                DispatchQueue.main.async {
-                    app.start()
-                    // The Start menu takes a second or two to read: before the first request, not during it.
-                    DispatchQueue.global(qos: .utility).async { _ = InstalledApps.all() }
-                    if let link { heard(link) }
-                }
+                start()
                 exit(NSApplication.shared.run())
+            }
+        }
+        @MainActor private static func start() {
+            let app = AppDelegate()
+            delegate = app
+            NSApplication.willTerminate = {
+                SystemCursor.hidden = false
+                app.menuBarIcon?.remove()
+                SettingsFile.current?.synchronize()
+                if !NSApplication.isWindowsClosing { app.updates.finish() }
+            }
+            // From inside the loop, as everything that follows.
+            DispatchQueue.main.async {
+                app.start()
+                // The Start menu takes a second or two to read: before the first request, not during it.
+                DispatchQueue.global(qos: .utility).async { _ = InstalledApps.all() }
+                if let link { heard(link) }
             }
         }
         /// What another copy was opened with: a link, or nothing.

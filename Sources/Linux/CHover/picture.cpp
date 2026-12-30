@@ -1,5 +1,5 @@
 // Pictures: files and the screen. The words in them are read in reading.cpp.
-#include "x.h"
+#include "gnome.h"
 
 #include <X11/extensions/Xcomposite.h>
 #include <X11/extensions/Xfixes.h>
@@ -154,6 +154,11 @@ static bool picture_of(Link &l, Window top, Box part, uint8_t *to, int row, bool
 
 bool hv_capture_desktop(HVRect part, int32_t width, int32_t height, bool pointer, const HVRect *masked, int32_t count, uint8_t *pixels) {
   if (part.width <= 0 || part.height <= 0 || width <= 0 || height <= 0 || hv_locked()) return false;
+  if (gnome::on()) {
+    std::vector<Box> hide;
+    for (int i = 0; i < count; i++) hide.push_back({masked[i].x, masked[i].y, masked[i].width, masked[i].height});
+    return gnome::capture({part.x, part.y, part.width, part.height}, width, height, pointer, hide, pixels);
+  }
   auto &l = pictures();
   std::lock_guard g(l.lock);
   if (!l.d) return false;
@@ -213,6 +218,15 @@ bool hv_capture_desktop(HVRect part, int32_t width, int32_t height, bool pointer
 
 bool hv_capture_window(int64_t window, HVRect frame, uint8_t *pixels) {
   if (frame.width <= 0 || frame.height <= 0 || frame.width > 32000 || frame.height > 32000 || hv_locked()) return false;
+  if (gnome::on()) {
+    auto p = gnome::picture((uint32_t)window, {frame.x, frame.y, frame.width, frame.height});
+    if (p.at.empty()) return false;
+    memset(pixels, 0, (size_t)frame.width * frame.height * 4);
+    gnome::lay(p, pixels, {frame.x, frame.y, frame.width, frame.height}, 1, false);
+    bool any = false;
+    for (size_t i = 0, n = (size_t)frame.width * frame.height * 4; i < n; i += 4) any |= pixels[i] | pixels[i + 1] | pixels[i + 2], pixels[i + 3] = 255;
+    return any;
+  }
   auto &l = pictures();
   std::lock_guard g(l.lock);
   if (!l.d) return false;

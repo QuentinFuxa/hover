@@ -35,6 +35,9 @@ typedef struct {
   bool solid;
   /// Clicks go to what is under it.
   bool through;
+  /// A Wayland program's, which knows places inside its window only: from here, shadow included.
+  bool native;
+  int32_t inner_x, inner_y;
 } hv_window;
 /// Front to back; the minimized ones last, when asked.
 int32_t hv_windows(hv_window *out, int32_t most, bool minimized);
@@ -131,6 +134,14 @@ bool hv_spawn(char *const *arguments);
 /// Which desktop this is. Under Wayland the X server is a guest: it shows X programs only, and their clicks reach nobody else.
 enum { HV_SESSION_NONE, HV_SESSION_X11, HV_SESSION_WAYLAND };
 int32_t hv_session(void);
+/// On Wayland, GNOME's extension does what X11 did (Sources/Linux/Gnome). NONE: not needed. OTHER: this desktop has none. LOGIN: installed since
+/// the person logged in. OFF: to be turned on. REFUSED: at work, but not for this program, or not on this version of GNOME.
+enum { HV_GNOME_NONE, HV_GNOME_READY, HV_GNOME_OTHER, HV_GNOME_LOGIN, HV_GNOME_OFF, HV_GNOME_REFUSED };
+int32_t hv_gnome(void);
+/// Turns it on, for this person. At once, or at the next login if it is new.
+bool hv_gnome_enable(void);
+/// The extension refuses a program that was started with a library put in its way (LD_PRELOAD): starts this one again without.
+void hv_gnome_clean(char **arguments);
 /// "prefer-dark" and "animations off", as the desktop says them.
 bool hv_dark(void);
 bool hv_still(void);

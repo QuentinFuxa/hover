@@ -1,6 +1,7 @@
 # Hover on Linux
 
-Hover runs on Linux in an **X11 session**, on Intel, AMD and ARM computers. The package is for Ubuntu 24.04 and Debian 13, or later:
+Hover runs on Linux on Intel, AMD and ARM computers: on GNOME, with Wayland or X11, and on other desktops in an **X11 session**. The package is for
+Ubuntu 24.04 and Debian 13, or later:
 [Hover-x64.deb](https://github.com/hcompai/hover/releases/latest/download/Hover-x64.deb) for Intel and AMD,
 [Hover-arm64.deb](https://github.com/hcompai/hover/releases/latest/download/Hover-arm64.deb) for ARM. In the folder it was downloaded to:
 
@@ -15,9 +16,22 @@ Your settings and keys stay. To remove Hover, choose **Uninstall Hover** in its 
 
 ## Wayland
 
-Not yet. Wayland does not let a program see the other windows, know where they are, or click on them, and Hover does all three. It says so when it
-opens, and does nothing else. Choose a session named “Xorg” or “X11” on the login screen. Recent versions of GNOME no longer have one: use KDE Plasma,
-Xfce, Cinnamon or MATE with X11.
+Wayland does not let a program see the other windows, know where they are, or click on them, and Hover does all three. On **GNOME 46 to 50**, the
+desktop of Ubuntu, Hover comes with an extension of GNOME that does it. The first time, Hover asks before it turns it on. If the package was
+installed since you logged in, log out and in once.
+
+- **It answers Hover only**: the program that the package installed in `/opt/hover`, which only an administrator can change. It is no wall against
+  a program that already runs as you, outside a sandbox: such a program can install an extension of its own.
+- **It does not know what you type.** It tells Hover that a key was pressed, so that Hover pauses, but not which one. Escape is the exception,
+  while Hover works or waits for you: twice, it stops Hover.
+- **GNOME shows that the screen is shared** while Hover looks at it. The button there ends it, and Hover then sees nothing for 15 seconds.
+- **You see two arrows**, Hover's and GNOME's: under Wayland, a hidden arrow cannot click.
+- A letter that your keyboard does not have is written as by an input method.
+
+To turn it off, use the Extensions app, or `gnome-extensions disable hover@hcompany.ai`.
+
+On KDE Plasma, Sway and the others, Hover does not work with Wayland yet: it says so when it opens. Choose a session named “Xorg” or “X11” on the
+login screen.
 
 ## What differs from the Mac
 
@@ -34,7 +48,7 @@ Xfce, Cinnamon or MATE with X11.
 
 ## Without its windows: `hover-run`
 
-For benchmarks, one task from the command line, on the X11 display of `$DISPLAY`:
+For benchmarks, one task from the command line, on the X11 display of `$DISPLAY` (GNOME's extension does not answer it on Wayland):
 
 ```sh
 HOLO_BASE_URL=http://host:8000/v1 HOVER_AX=on hover-run --task "Open the settings" --seconds 300 --log-dir logs
@@ -66,3 +80,6 @@ scripts/linux/try.sh --product CompatCheck    # what Linux does for Hover: scree
 
 `Tests/Linux/installed.sh` installs the package on a bare system and opens Hover. CI (`.github/workflows/linux.yml`) does all of this on every pull
 request, and keeps both packages for 7 days.
+
+`Tests/Linux/wayland/run.sh` installs the package on GNOME with Wayland, turns the extension on as a person does, and has Hover do a task. It is run
+by hand for now.
