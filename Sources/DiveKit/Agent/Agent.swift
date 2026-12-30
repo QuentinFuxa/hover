@@ -68,6 +68,8 @@ import ImageIO
         public var judgeRisky = Preferences.judgeRisky
         /// Holo may write its own tools, read the page's elements and fetch addresses.
         public var makesTools = Preferences.makesTools
+        /// The user can ask Hover to remember something for their later requests (`Memory`).
+        public var remembers = Preferences.remembers
         /// Just before a click, the target must look as it did in Holo's screenshot (`ClickGuard`).
         public var clickGuard = Preferences.clickGuard
         /// Hands-free: start the model call before the end of the user's turn.
@@ -507,12 +509,15 @@ import ImageIO
         }
         asks.overtaken()  // an instant command's question waits outside any task: a later "yes" must not do it
         log?.event("forgotten", [:])
+        remembered = nil
         messages = Array(messages.prefix(1))
         conversation = UUID().uuidString
         corrections = []; screenTexts = []; steady = SteadyPrompt()
         requestText = nil; lastTask = nil; endedAt = nil
         Phrases.follow(asked)
-        let reply = Phrases.shown(Self.forgotten)
+        let keeps = settings.remembers && !Memory.kept.isEmpty
+        let reply = Phrases.shown(keeps ? Memory.stillKept : Self.forgotten)
+        memoryOffer = !keeps ? nil : .init(title: Phrases.shown("Forget It Too")) { Phrases.shown(Self.write([]) ? Memory.emptied : Memory.unwritten) }
         emit(generation, .finished(reply))
         wait = OrderWait(); openRequests = []
         guard voiceActive else { return }
@@ -660,7 +665,8 @@ import ImageIO
     private func interjection(_ text: String, handsFree: Bool) -> Task<Interjection.Kind, Never>? {
         guard settings.asides, !HoloClient.isSelfHosted, let client, let task = currentRequest else { return nil }
         let front = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? lastOtherApp : $0 }
-        let prompt = Interjection.prompt(text, task: task, app: executor.background?.name ?? front?.localizedName, handsFree: handsFree)
+        let prompt = Interjection.prompt(
+            text, task: task, app: executor.background?.name ?? front?.localizedName, handsFree: handsFree, remembers: settings.remembers)
         let aside = settings.asideThreshold
         let addressed = Interjection.addressed(handsFree: handsFree, threshold: settings.addressedThreshold, aside: aside)
         let vouched = vouched
@@ -900,7 +906,9 @@ import ImageIO
         running = false; busy = false; voiceActive = false
         steering.removeAll(); restartable = false; restartRequested = false
         dropAsides()
-        if let reason { onPhase?(.failed(reason)) }  // shown to the user verbatim
+        guard let reason else { return }
+        onPhase?(.failed(reason))  // shown to the user verbatim
+        tellMemory()
     }
 
     // MARK: sessions
@@ -969,7 +977,7 @@ import ImageIO
         let late = takeLateWords()
         if case .aborted = outcome { endedAt = nil } else { joinAsides(); endedAt = ProcessInfo.processInfo.systemUptime }
         switch outcome {
-        case .answered(let a): emit(gen, replyPolicy.completion(a))
+        case .answered(let a): emit(gen, completion(a))
         case .failed(let m): fail(gen, m)
         case .aborted: return
         }
@@ -1527,7 +1535,7 @@ import ImageIO
             }
             switch outcome {
             case .answered(let a):
-                let completion = self.replyPolicy.completion(a)
+                let completion = self.completion(a)
                 if case .finished(let text) = completion {
                     self.emit(gen, .said(text))
                     if self.settings.voiceReplies {
@@ -1539,6 +1547,7 @@ import ImageIO
             case .failed(let m):
                 self.emit(gen, .said(m))
                 self.emit(gen, .failed(m))
+                self.tellMemory()
                 self.emit(gen, .listening)
             case .aborted:
                 if self.messages.count > mark { self.messages.removeSubrange(mark...) }
@@ -1932,6 +1941,8 @@ import ImageIO
         restAsked = SpokenAnswer.offered(request, after: messages) != nil
         if restAsked { replyPolicy.showAnswer() }
         if let aloud = goesOn ? SpokenAnswer.rest : SpokenAnswer.note(for: request) { notes0.append(aloud) }
+        listed = settings.remembers ? Memory.kept : []
+        if settings.remembers, let note = Memory.note(listed, changes: backgroundTurn == nil) { notes0.append(note) }
         let requestMessage = "The user says: \(request)" + (notes0.isEmpty ? "" : "\n(Notes: " + notes0.joined(separator: " ") + ")")
         let asksAgain = Self.asksAgain(request, after: messages)
         messages.append(.user(requestMessage))
@@ -2887,6 +2898,7 @@ import ImageIO
         }
         if turn.failed || turn.answer != nil { turn.outputs.append("skipped: an earlier call in this turn failed or answered"); return .next }
         run.cuts = 0
+        if settings.remembers, [Memory.remember, Memory.forget].contains(call.name) { return await changeMemory(call, &run, &turn) }
         // Ask about the concrete proposal, never classify a business
         // decision by the wording on a control. The ordinary safety
         // gates still apply even if the conditions are supported.
@@ -2976,7 +2988,8 @@ import ImageIO
         var translated = HoloTools.translate(name: call.name, args: call.args)
         // In the background the user's own browser may not work: the one asked for is opened.
         if call.name == "open_app", executor.background == nil, let app = call.args["name"] as? String,
-            let mine = Browser.substitute(app, request: run.request)
+            // "Use Safari for the web", remembered, names one too.
+            let mine = Browser.substitute(app, request: ([run.request] + listed).joined(separator: "\n"))
         {
             log?.event("browserSwap", ["from": app, "to": mine])
             translated.lines = ["open " + mine]; translated.caption = "Open · " + mine
@@ -3088,6 +3101,93 @@ import ImageIO
         turn.outputs.append(text)
         turn.failed = failed
         return .next
+    }
+
+    // MARK: what the user asked Hover to remember
+
+    /// What the note of the current request lists: its numbers mean these words to the end of the task.
+    private var listed: [String] = []
+    /// What changed since the user was last told.
+    private var remembered: Memory.Change?
+
+    /// What a button under the reply can do about it. `take` does it, and gives what to say then.
+    public struct MemoryOffer {
+        public let title: String
+        public let take: @MainActor () -> String
+    }
+    private var memoryOffer: MemoryOffer?
+    /// Read once, when the reply is shown.
+    public func takeMemoryOffer() -> MemoryOffer? {
+        defer { memoryOffer = nil }
+        return memoryOffer
+    }
+
+    private static func write(_ list: [String]) -> Bool { (try? Memory.save(list)) != nil }
+
+    func memoryTools() -> [[String: Any]] { settings.remembers && backgroundTurn == nil ? Memory.tools(listed) : [] }
+
+    private func changeMemory(_ call: HoloClient.ToolCall, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult {
+        restartable = false; turn.ran = true
+        run.asksAgain = false
+        let said = messages.compactMap(Self.userWords) + [run.request] + corrections
+        func refuse(_ why: String) -> CallResult {
+            turn.outputs.append("✗ " + why)
+            turn.failed = true
+            return .next
+        }
+        let change: Memory.Change
+        switch Memory.call(call.name, call.args, kept: Memory.kept, listed: listed, said: said) {
+        case .changed(let c): change = c
+        case .refused(let why):
+            log?.event("memoryRefused", metrics: .init(step: run.step), debug: ["tool": call.name, "why": why])
+            return refuse(why)
+        }
+        guard let told = change.told else { return refuse("These words are not kept any more.") }
+        // The microphone hears the whole room.
+        if voiceActive, !pushToTalk, !settings.wakeWord {
+            let question = UserAsk.Question(
+                text: Phrases.shown(call.name == Memory.forget ? "Forget this?" : "Remember this?"), detail: Phrases.shown(told), point: nil,
+                french: Phrases.french, effect: nil)
+            let answer = await asks.ask(question)
+            guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+            guard answer == .yes else { return refuse("Nothing changed: the user did not agree. Do not try again.") }
+        }
+        guard Self.write(change.after) else { return refuse(Memory.unwritten) }
+        remembered = remembered?.then(change) ?? change
+        log?.event("memory", metrics: .init(step: run.step, length: change.after.count), debug: ["told": told])
+        turn.outputs.append("Done. Hover shows the user the words it keeps: do not repeat them. If they asked for nothing else, call answer with “OK”.")
+        return .next
+    }
+
+    /// The user's own words in a message of the history, without what Hover wrote beside them.
+    nonisolated static func userWords(_ message: Message) -> String? {
+        let prefix = "The user says: "
+        guard message.role == .user, let text = message.text, text.hasPrefix(prefix) else { return nil }
+        return text.dropFirst(prefix.count).components(separatedBy: "\n(Notes: ")[0]
+    }
+
+    /// The end of a request, with what it changed in what Hover remembers.
+    func completion(_ answer: String) -> Phase {
+        let end = replyPolicy.completion(answer)
+        guard let line = memoryLine() else { return end }
+        if case .finished(let text) = end { return .finished(text + "\n\n" + line) }
+        return .finished(line)
+    }
+
+    /// A request that failed or was stopped may have changed it too.
+    private func tellMemory() {
+        guard let line = memoryLine() else { return }
+        onAside?(.answer(question: currentRequest ?? "", line))
+    }
+
+    private func memoryLine() -> String? {
+        guard let change = remembered else { return nil }
+        remembered = nil
+        guard let told = change.told else { return nil }
+        memoryOffer = .init(title: Phrases.shown("Undo")) {
+            Phrases.shown(Self.write(change.undone(in: Memory.kept)) ? Memory.undone : Memory.unwritten)
+        }
+        return Phrases.shown(told)
     }
 
     // MARK: tools Holo makes
@@ -4661,7 +4761,7 @@ import ImageIO
             for: request + steerLog + Self.pageInFront(), displays: Displays.all().count,
             spreadsheet: sheetApp() != nil, finder: finderApp() != nil, app: eventsApp()?.bundleID,
             inFront: executor.background == nil)
-        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + liveTools() + extraTools() }
+        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + memoryTools() + liveTools() + extraTools() }
         let browser = executor.background.map { Browser.isBrowser($0.name) } ?? false
         return tools.filter {
             guard let function = $0["function"] as? [String: Any], let name = function["name"] as? String else { return false }
@@ -6194,6 +6294,7 @@ import ImageIO
     private func fail(_ gen: Int, _ message: String) {
         log?.event("fail", ["message": message])
         emit(gen, .failed(message))
+        if isCurrent(gen) { tellMemory() }
     }
 
     // MARK: takeover — real clicks/keys interrupt the batch; Esc twice stops the task.

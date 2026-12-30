@@ -381,6 +381,11 @@ screen content and server load.
   half becomes one line per action and per screen. Up to 12,000 characters of screen text stay there: the first pages,
   where the rules of a task are read, and the most recent ones. On the user's own server, whose context may be short, the
   40,000 characters count everything written, reasoning and results of tools included.
+- **What the user asks to remember** (`Memory.swift`, off by default) goes beside the request, so that the instructions before it
+  stay in the server's cache. Only words found in what the user said are kept. On a made-up page in Chrome without a window (`bench/memory/run.mjs`,
+  30 December 2026, `holo4-27b`, 2 runs each), Holo kept what it was asked to in 26 runs of 26 and nothing else in 14 of 14, followed it where
+  it mattered in 20 of 22 (none without it), and put the request first in 20 of 20. 8 of the 42 requests were written after the wording was
+  fixed, and passed both times. Full, it takes 640 tokens: the first decision came after 517 ms instead of 500 ms (median of 10).
 - **Warm connection.** A ping every 20 s while Hover is in use; a cold connection cost 0.7–2 s.
 - **Several models.** Each [Holo 4 model](models.md) has its own rate limit. When one has no room left in the minute,
   the call goes to the next.

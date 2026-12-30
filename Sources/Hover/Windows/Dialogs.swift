@@ -136,6 +136,22 @@
             }
             return NSMenu([make] + (tools.isEmpty ? [] : [.separator()]) + tools)
         }
+
+        // MARK: what the user asked Hover to remember
+
+        func memoryMenu() -> NSMenu {
+            let on = NSMenuItem("Let Hover Remember What You Ask", on: Preferences.remembers) { [weak self] in
+                Preferences.remembers.toggle()
+                self?.agent.settings.remembers = Preferences.remembers
+                self?.buildMenu()
+            }
+            let kept = Memory.kept.map { words in
+                NSMenuItem(Self.short(words), menu: NSMenu([NSMenuItem("Forget") { [weak self] in self?.change { try Memory.forget(words) } }]))
+            }
+            guard !kept.isEmpty else { return NSMenu([on]) }
+            return NSMenu(
+                [on, .separator()] + kept + [.separator(), NSMenuItem("Forget All of It") { [weak self] in self?.change { try Memory.forgetAll() } }])
+        }
         private func change(_ body: () throws -> Void) {
             do { try body() } catch {
                 let why = (error as? LocalizedError)?.errorDescription ?? String(describing: error)

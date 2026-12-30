@@ -31,7 +31,8 @@ public enum Interjection {
         handsFree ? threshold : 1 - aside
     }
 
-    public static func prompt(_ text: String, task: String, app: String?, handsFree: Bool) -> String {
+    /// `remembers`: they may also ask for something to be kept (`Memory`), which an answer beside the task cannot do.
+    public static func prompt(_ text: String, task: String, app: String?, handsFree: Bool, remembers: Bool = false) -> String {
         var q =
             "An assistant operates the user's Mac: it opens apps and sites, clicks, types, reads the screen and answers "
             + "questions. It is in the middle of a task, and the user just " + (handsFree ? "said" : "told it") + " something."
@@ -49,7 +50,8 @@ public enum Interjection {
                 : "Nothing to act on or to answer: a bare acknowledgement, thanks.")
         q +=
             "\nB. A change to the task under way: a correction, a missing detail, another target or way of doing it, "
-            + "something more to do or to report at the end, \u{201C}wait\u{201D}, \u{201C}go on\u{201D}."
+            + "something more to do or to report at the end, " + (remembers ? "something to remember or to forget, " : "")
+            + "\u{201C}wait\u{201D}, \u{201C}go on\u{201D}."
             + "\nC. A question or a remark to answer in words while the task carries on unchanged: how far it has got, what "
             + "it sees on screen, anything that asks for no action."
             + "\nD. A different task that replaces the one under way."

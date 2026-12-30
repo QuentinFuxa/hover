@@ -27,6 +27,9 @@ Setup offers [a voice model on your Mac](speech.md#on-this-mac), which keeps you
   Holo is still told which app is in front. Other banks and health sites, the titles of other tabs, and the same information in
   a document or an email are not hidden. Checked with Safari, Chrome and Firefox; in a browser that does not give its
   page's address to Accessibility, sites are not recognized.
+- **What you ask Hover to remember,** if you turn it on, stays in a file that only your account can read (`Memory.json`, beside your keys, not
+  encrypted). All of it goes with each request, also with those it does not matter for. Turned off, none of it goes; the file stays until you
+  forget it from the menu or uninstall Hover.
 - **Background Task…** sends the typed request, available control names and toggle states, completed action
   descriptions and any matching preference to the configured model service. Existing editable values
   are compared locally. No screenshots are taken in this mode. Control labels may contain personal data.

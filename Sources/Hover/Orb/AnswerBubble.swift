@@ -35,9 +35,11 @@ import DiveKit
     init(under orb: StatusOrb) { self.orb = orb }
 
     /// The parser supplies cumulative prefixes, so a partial escape can be skipped, and finishing never starts the same
-    /// sentence a second time. `stays`: a question, until the user answers. `show`: brings up what was done out of sight.
+    /// sentence a second time. `stays`: a question, until the user answers. `button`: what can be done about it, such as bringing up what was
+    /// done out of sight.
     func update(
-        _ answer: String, final: Bool, aside: Bool = false, stays: Bool = false, action: (() -> Void)? = nil, show: (() -> Void)? = nil
+        _ answer: String, final: Bool, aside: Bool = false, stays: Bool = false, action: (() -> Void)? = nil,
+        button: (title: String, press: () -> Void)? = nil
     ) {
         let reply = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !reply.isEmpty else { dismiss(); return }
@@ -59,10 +61,10 @@ import DiveKit
         page.write(reply, complete: final)
         if final { orb.announce(reply) }
         page.action = action == nil ? nil : { [weak self] in self?.press() }
-        page.button = show.map { show in
-            ChipButton(Phrases.show, filled: true) { [weak self] in
+        page.button = button.map { button in
+            ChipButton(button.title, filled: true) { [weak self] in
                 self?.dismiss()
-                show()
+                button.press()
             }
         }
         drop.life = final && !stays && self.reply == nil ? readingTime : nil
