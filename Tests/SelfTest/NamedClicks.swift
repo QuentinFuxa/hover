@@ -76,7 +76,7 @@ func namedClickChoice() {
     /// One reply of Holo's with these calls, then its answer. `shown`: the screen and what is on it at each look after the first.
     func run(
         _ calls: [(String, String)], from first: Frame, shown: @escaping (Int) -> (Frame, NamedClick.Found), request: String = "Get directions",
-        traits: Set<RequestReading.Trait> = [], set: (Agent) -> Void = { _ in }
+        patience: Double = 0.5, set: @escaping (Agent) -> Void = { _ in }
     ) async -> Run {
         let agent = Agent(executor: Executor())
         agent.running = true; agent.busy = true
@@ -88,7 +88,8 @@ func namedClickChoice() {
         agent.sensitivePlace = { _ in nil }
         agent.control = { _, _, _, _, _ in NativeClick(resolution: nil, witness: nil, correction: nil, blocked: false) }
         agent.executor.pause.typesPassword = { false }
-        agent.namedPatience = { _ in 0.5 }
+        agent.namedPatience = { _ in patience }
+        agent.namedIn = { 1 }
         final class Now: @unchecked Sendable { var looks = 0; var found: NamedClick.Found = .not("nothing yet.", waits: true) }
         let now = Now()
         var out = Run()
@@ -101,10 +102,15 @@ func namedClickChoice() {
         agent.pictures = { next() }
         agent.look = { _ in next() }
         agent.named = { _, _, _ in now.found }
+        agent.namedStays = { control in
+            _ = DispatchQueue.main.sync { next() }  // what moves has moved
+            if case .one(let there) = now.found { return there.frame == control.frame }
+            return false
+        }
         agent.executor.standIn = { out.lines.append($0) }
         set(agent)
         var asked = 0
-        _ = await agent.workLoop(request, gen: 0, start: 0, gate: nil, initialFrame: first, reading: .init(traits: traits)) { history in
+        _ = await agent.workLoop(request, gen: 0, start: 0, gate: nil, initialFrame: first, reading: .init(traits: [])) { history in
             asked += 1
             if asked == 2 { out.told = history.filter { $0.role == .tool }.compactMap(\.text) }
             return AsyncThrowingStream { stream in
@@ -123,7 +129,7 @@ func namedClickChoice() {
     let shortcut = ("hotkey", #"{"keys": "cmd+t"}"#)
     func click(_ r: Run) -> String? { r.lines.last { $0.hasPrefix("click ") } }
 
-    let soon = await run([shortcut, named], from: empty) { $0 < 3 ? (empty, .not("nothing yet.", waits: true)) : (ready, .one(place)) }
+    let soon = await run([shortcut, named], from: empty, shown: { $0 < 3 ? (empty, .not("nothing yet.", waits: true)) : (ready, .one(place)) }, patience: 20)
     check(click(soon) == "click 200,125" && soon.lines.first == "press cmd+t", "it waits for the control, then clicks its middle: \(soon)")
     check(soon.told.count == 2 && !soon.told[1].hasPrefix("✗"), "one result for each call: \(soon.told)")
 
@@ -133,41 +139,46 @@ func namedClickChoice() {
     let after = await run([shortcut, named, menu], from: empty) { _ in (empty, .not("2 controls are named “Directions”.", waits: true)) }
     check(click(after) == nil && after.told.count == 3, "the calls after it do not run on a screen Holo has not seen: \(after)")
 
-    let slack = await run([shortcut, named], from: empty, shown: { _ in (empty, .blind) }) { $0.namedPatience = { _ in 30 } }
+    let slack = await run([shortcut, named], from: empty, shown: { _ in (empty, .blind) }, patience: 30)
     check(click(slack) == nil && slack.told.last?.contains("cannot be read") == true, "an app that names nothing is not waited for: \(slack)")
 
-    let moving = await run([shortcut, named], from: empty) { i in
-        (ready, .one(control("Directions", 200, i < 4 ? 300 - CGFloat(i) * 40 : 100)))
-    }
+    let moving = await run(
+        [shortcut, named], from: empty, shown: { i in (ready, .one(control("Directions", 200, i < 4 ? 300 - CGFloat(i) * 40 : 100))) }, patience: 20)
     check(click(moving) == "click 200,125", "a control that still slides is clicked where it stops: \(moving)")
 
     let old = await run([("go_to_url", #"{"url": "https://example.com"}"#), named], from: ready) { _ in (ready, .one(place)) }
     check(click(old) == nil && old.told.last?.contains("already there") == true, "the same name on the page before is not the new one: \(old)")
 
-    let stayed = await run([shortcut, named], from: ready, shown: { _ in (ready, .one(place)) }) { $0.namedPatience = { _ in 2 } }
+    let stayed = await run([shortcut, named], from: ready, shown: { _ in (ready, .one(place)) }, patience: 20)
     check(click(stayed) == "click 200,125", "in the same page, one that stays is clicked: \(stayed)")
 
-    let leaves = await run([shortcut, named], from: ready, shown: { $0 < 4 ? (ready, .one(place)) : (empty, .not("gone.", waits: true)) }) {
-        $0.namedPatience = { _ in 1 }
-    }
+    let leaves = await run(
+        [shortcut, named], from: ready, shown: { $0 < 4 ? (ready, .one(place)) : (empty, .not("gone.", waits: true)) }, patience: 1)
     check(click(leaves) == nil, "one that the last action takes away is not: \(leaves)")
 
     let risky = await run([shortcut, (NamedClick.name, #"{"name": "Delete"}"#)], from: empty) { _ in (ready, .one(control("Delete", 200, 100))) }
     check(click(risky) == nil && risky.told.last?.contains("may have an effect") == true, "what cannot be undone is seen first: \(risky)")
 
-    let bank = await run([shortcut, named], from: empty, shown: { _ in (ready, .one(place)) }) { agent in
-        agent.sensitivePlace = { _ in SensitivePlace(name: "Bank", isSite: true, pid: 1) }
-        agent.checkPause = 0.01
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            agent.sensitivePlace = { _ in nil }
-        }
-    }
+    let bank = await run(
+        [shortcut, named], from: empty, shown: { _ in (ready, .one(place)) },
+        set: { agent in
+            agent.sensitivePlace = { _ in SensitivePlace(name: "Bank", isSite: true, pid: 1) }
+            agent.checkPause = 0.01
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                agent.sensitivePlace = { _ in nil }
+            }
+        })
     check(click(bank) == nil, "nothing is clicked in a place that is the user's alone: \(bank)")
 
-    let spoken = await run([shortcut, named], from: empty, shown: { _ in (empty, .not("nothing yet.", waits: true)) }) { agent in
-        let running = agent.executor.standIn
-        agent.executor.standIn = { running?($0); agent.says("no, wait") }
-    }
+    let spoken = await run(
+        [shortcut, named], from: empty, shown: { _ in (empty, .not("nothing yet.", waits: true)) },
+        set: { agent in
+            let running = agent.executor.standIn
+            agent.executor.standIn = {
+                running?($0)
+                agent.says("no, wait")
+            }
+        })
     check(click(spoken) == nil && spoken.told.last?.contains("user just spoke") == true, "words said meanwhile come first: \(spoken)")
 }

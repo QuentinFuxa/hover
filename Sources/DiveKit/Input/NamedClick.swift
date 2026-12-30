@@ -65,30 +65,64 @@ enum NamedClick {
             .trimmingCharacters(in: .whitespaces)
     }
 
+    /// Seconds to read a window. AT-SPI is asked for one thing at a time, and is slower.
+    #if os(macOS)
+        static let budget = 0.6
+    #else
+        static let budget = 1.5
+    #endif
+
     /// Looks for it in what is in front in an app. What covers the control, or hides it in a scrolled page, answers the hit test instead.
     static func find(_ name: String, pid: pid_t, display: CGRect) -> Found {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
-        guard let front = openMenu(app) ?? AXRead.node(app, kAXFocusedWindowAttribute), let place = AXTarget.read(front)?.frame else { return .blind }
-        let controls = AXTarget.controls(
-            pid: pid, around: CGPoint(x: place.midX, y: place.midY), within: .infinity, maxNodes: 6000, budget: 0.6, inWindow: front)
-        guard !controls.isEmpty else { return .blind }
-        let found = pick(name, among: controls, shown: place.intersection(display))
+        guard let window = AXRead.node(app, kAXFocusedWindowAttribute) else { return .blind }
+        let menu = openMenu(app, window: window), front = menu ?? window
+        guard let place = AXTarget.read(front)?.frame else { return .blind }
+        let started = ProcessInfo.processInfo.systemUptime
+        let controls = AXTarget.controls(pid: pid, around: CGPoint(x: place.midX, y: place.midY), maxNodes: 6000, budget: budget, inWindow: front)
+        guard !controls.isEmpty else {
+            let cut = ProcessInfo.processInfo.systemUptime - started >= budget
+            return cut ? .not("there is too much in this window to look for a name.", waits: false) : .blind
+        }
+        let found = pick(name, among: controls, shown: menu == nil ? place.intersection(display) : display)
         guard case .one(let control) = found else { return found }
+        #if !os(macOS)
+            // A menu there is a window of its own, and the app answers for the one under it.
+            if menu != nil { return AXTarget.appBelow(aim(control)) == pid ? found : .not("something covers “\(trimmed(name))”.", waits: true) }
+        #endif
         guard let there = AXTarget.element(at: aim(control)), there.pid == pid,
             CFEqual(there.ref, control.ref) || AXTarget.exactLabel(trimmed(name), trimmed(there.name))
         else { return .not("something covers “\(trimmed(name))”.", waits: true) }
         return found
     }
 
-    /// The menu that is open, of the menu bar or of a right click: it is in no window.
-    private static func openMenu(_ app: AXUIElement) -> AXUIElement? {
+    /// Whether it is still where it was found.
+    static func stays(_ control: AXElement) -> Bool { AXTarget.read(control.ref)?.frame == control.frame }
+
+    /// The menu that is open: the names in it are the ones that were just brought up. On a Mac it is in no window. Elsewhere it is under its
+    /// title, in the menu bar of the window, and the lines of a closed one have no place.
+    private static func openMenu(_ app: AXUIElement, window: AXUIElement) -> AXUIElement? {
         func children(_ e: AXUIElement) -> [AXUIElement] { AXRead.attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
-        func menu(in e: AXUIElement) -> AXUIElement? { children(e).first { AXRead.string($0, kAXRoleAttribute) == "AXMenu" } }
-        if let bar = AXRead.node(app, "AXMenuBar"), let open = children(bar).first(where: { AXRead.attr($0, "AXSelected") as? Bool == true }) {
-            return menu(in: open)
-        }
-        return menu(in: app)
+        func role(_ e: AXUIElement) -> String { AXRead.string(e, kAXRoleAttribute) }
+        #if os(macOS)
+            func menu(in e: AXUIElement) -> AXUIElement? { children(e).first { role($0) == "AXMenu" } }
+            if let bar = AXRead.node(app, "AXMenuBar"), let open = children(bar).first(where: { AXRead.attr($0, "AXSelected") as? Bool == true }) {
+                return menu(in: open)
+            }
+            return menu(in: app)
+        #else
+            var level = [window], bar: AXUIElement?
+            for _ in 0..<4 where bar == nil && !level.isEmpty {
+                level = level.flatMap { children($0).prefix(8) }
+                bar = level.first { role($0) == "AXMenuBar" }
+            }
+            func shows(_ line: AXUIElement) -> Bool {
+                guard ["AXMenu", "AXMenuItem"].contains(role(line)), let place = AXTarget.read(line)?.frame else { return false }
+                return place.width > 1 && place.height > 1
+            }
+            return bar.map(children)?.first { children($0).contains(where: shows) }
+        #endif
     }
 
     /// Where to click: the words of a line of a menu or a list, which are at its start. On the way to its middle the pointer can touch the next
@@ -101,8 +135,12 @@ enum NamedClick {
 
     /// The click Holo would have made on a screenshot with the control on it.
     static func click(_ call: HoloClient.ToolCall, on control: AXElement, frame: Frame) -> HoloClient.ToolCall? {
+        var element = control.name
+        #if !os(macOS)
+            if control.role == "AXMenuItem" { element += " menu item" }  // not the name of what the app says is there (`find`)
+        #endif
         guard let (x, y) = frame.grid(aim(control)),
-            let arguments = try? JSONSerialization.data(withJSONObject: ["element": control.name, "x": x, "y": y], options: .sortedKeys)
+            let arguments = try? JSONSerialization.data(withJSONObject: ["element": element, "x": x, "y": y], options: .sortedKeys)
         else { return nil }
         return .init(id: call.id, name: "click", arguments: String(decoding: arguments, as: UTF8.self))
     }

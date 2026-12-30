@@ -372,6 +372,8 @@ screen content and server load.
   8 requests written after the wording was fixed, 2.8 turns and 4.2 s instead of 3.3 and 4.9 s (2 runs each). Every task passed either way.
   In the app, on a menu of Calculator and two tasks on that same page (2 runs each way): with one reply for both clicks, 3 of the 6 runs, the last click
   came 3.3 to 3.7 s after the request, instead of 4.6 to 5.2 s for the same two tasks without it. A page too long to read in 0.6 s (a long Wikipedia article) is looked at as before.
+  On Ubuntu with Xfce (12 runs each way on four tasks, 30 December 2026), the last click came after 6.0 s on average instead of 8.2 s. AT-SPI takes
+  about a second to read a whole window, so in an open menu only the menu is read.
 - **Several moves per call.** `press_keys` lets Holo send its next 3–4 moves at once in a keyboard game.
 - **Light context.** Earlier screenshots stay in context at 480 px: three full frames took 927 ms to a decision,
   the current frame plus two small ones 590 ms, as fast as one frame. Making them small changes the prompt two steps back, so a

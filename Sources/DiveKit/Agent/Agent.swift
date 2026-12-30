@@ -3958,8 +3958,13 @@ import ImageIO
         settings.namedClicks && settings.accessibility && settings.hybridControls && executor.background == nil ? [NamedClick.schema] : []
     }
 
+    /// The app whose controls are looked for. A self-test sets it.
+    lazy var namedIn: @MainActor () -> pid_t? = { [unowned self] in observationPID }
     /// The control with this name in the app in front. A self-test sets it.
     var named: @Sendable (String, pid_t, CGRect) -> NamedClick.Found = { NamedClick.find($0, pid: $1, display: $2) }
+
+    /// Whether it stays in its place. A self-test sets it.
+    var namedStays: @Sendable (AXElement) -> Bool = { NamedClick.stays($0) }
 
     /// How long it is waited for (`NamedClick.patience`). A self-test shortens it.
     var namedPatience = NamedClick.patience
@@ -3978,7 +3983,7 @@ import ImageIO
         guard executor.background == nil, !name.isEmpty else { return refuse("click_named needs a name, and the app in front.") }
         guard !NamedClick.needsLook(name) else { return refuse("“\(name.prefix(80))” may have an effect: see it before you click it.") }
         emit(run.gen, .caption("Click · " + name))
-        var last: (frame: CGRect, pid: pid_t)?, why = "the screen could not be read.", blind: TimeInterval?
+        var why = "the screen could not be read.", blind: TimeInterval?
         // Only the control has to be still, not the whole screen. A page or an app that loads is waited for.
         var frame =
             turn.navigated ? await settled(after: turn.touched, navigated: true, gen: run.gen, actionEnded: turn.actionEnded) : await look(run.gen)
@@ -3988,35 +3993,40 @@ import ImageIO
             if !steering.isEmpty { turn.outputs.append("Not done: the user just spoke. Read their words first."); return .next }
             if pausedSinceLook(&turn) { return .next }
             guard await sensitive() == nil else { return refuse("this place is the user's alone.") }
-            if let now = frame, now.displayID == c.frame.displayID, let pid = observationPID {
+            if let now = frame, now.displayID == c.frame.displayID, let pid = namedIn() {
                 let found = await Task.detached(priority: .userInitiated) { [named, bounds = now.bounds] in named(name, pid, bounds) }.value
                 switch found {
                 case .one(let control):
                     let point = now.grid(NamedClick.aim(control))
                     // The page or the app before may show the same name until the new one is there.
                     let old = turn.touched && point.map { !ClickGuard.moved(seen: c.frame, now: now, x: Double($0.x), y: Double($0.y)) } ?? true
-                    let still = last.map { $0.frame == control.frame && $0.pid == pid } ?? false
-                    last = (control.frame, pid)
                     // In the same page it may well have stayed: Holo named it after all.
                     if old, turn.navigated || ProcessInfo.processInfo.systemUptime - started < NamedClick.stayPatience {
                         why = "“\(name.prefix(80))” was already there before the last action."
-                    } else if still, let click = NamedClick.click(call, on: control, frame: now) {
-                        log?.event("namedClick", metrics: .init(step: run.step, ms: ms(since: started)), debug: ["name": name])
-                        let context = StepContext(client: c.client, frame: now, frontAtLook: pid, text: screenText(now.jpeg))
-                        if let check = await humanCheck(context, click, &run) {
-                            turn.outputs.append(HumanCheck.refusal)
-                            turn.failed = true
-                            turn.humanCheck = check
-                            return .next
-                        }
-                        return await dispatch(click, context, &run, &turn)
+                        break
                     }
+                    why = "“\(name.prefix(80))” keeps moving."
+                    try? await Task.sleep(nanoseconds: 80_000_000)
+                    let stays = await Task.detached(priority: .userInitiated) { [namedStays] in namedStays(control) }.value
+                    guard stays, let still = await look(run.gen), still.displayID == now.displayID, namedIn() == pid,
+                        let click = NamedClick.click(call, on: control, frame: still)
+                    else { break }
+                    guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+                    log?.event("namedClick", metrics: .init(step: run.step, ms: ms(since: started)), debug: ["name": name])
+                    let context = StepContext(client: c.client, frame: still, frontAtLook: pid, text: screenText(still.jpeg))
+                    if let check = await humanCheck(context, click, &run) {
+                        turn.outputs.append(HumanCheck.refusal)
+                        turn.failed = true
+                        turn.humanCheck = check
+                        return .next
+                    }
+                    return await dispatch(click, context, &run, &turn)
                 case .not(let reason, let waits):
-                    (why, last, blind) = (reason, nil, nil)
+                    (why, blind) = (reason, nil)
                     if !waits { return refuse(why) }
                 case .blind:
                     let now = ProcessInfo.processInfo.systemUptime
-                    (why, last, blind) = ("the controls of this app cannot be read by their names. Click them on the screenshot.", nil, blind ?? now)
+                    (why, blind) = ("the controls of this app cannot be read by their names. Click them on the screenshot.", blind ?? now)
                     if let blind, now - blind > NamedClick.blindPatience { return refuse(why) }
                 }
             }
