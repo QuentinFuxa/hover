@@ -58,7 +58,12 @@ def refused() -> bool:
 
 
 def enabled() -> bool:
-    return "hover@hcompany.ai" in subprocess.run(["gsettings", "get", "org.gnome.shell", "enabled-extensions"], capture_output=True, text=True).stdout
+    return (
+        "hover@hcompany.ai"
+        in subprocess.run(
+            ["gsettings", "get", "org.gnome.shell", "enabled-extensions"], capture_output=True, text=True
+        ).stdout
+    )
 
 
 def hover() -> subprocess.Popen:
@@ -80,7 +85,11 @@ app.wait(10)
 settings = Path.home() / ".local/share/Hover/settings.plist"
 settings.parent.mkdir(parents=True, exist_ok=True)
 terms = {"version": os.environ["TERMS"], "date": datetime.datetime(2026, 1, 1)}
-settings.write_bytes(plistlib.dumps({"setup.done": True, "terms": terms, "baseURL": "http://127.0.0.1:18863/v1", "checkForUpdates": False}))
+settings.write_bytes(
+    plistlib.dumps(
+        {"setup.done": True, "terms": terms, "baseURL": "http://127.0.0.1:18863/v1", "checkForUpdates": False}
+    )
+)
 seen = Path("/tmp/seen")
 subprocess.Popen([sys.executable, "/tests/wayland/window.py", str(seen)])
 steps = [
@@ -88,7 +97,11 @@ steps = [
     ("write", {"element": "the field", "x": 500, "y": 883, "text": WORDS, "mode": "replace"}),
     ("answer", {"content": "Clicked and written."}),
 ]
-subprocess.Popen([sys.executable, "/tests/fake_holo.py", "18863"], env={**os.environ, "STEPS": json.dumps(steps)}, stderr=open("/tmp/fake.log", "w"))
+subprocess.Popen(
+    [sys.executable, "/tests/fake_holo.py", "18863"],
+    env={**os.environ, "STEPS": json.dumps(steps)},
+    stderr=open("/tmp/fake.log", "w"),
+)
 app = hover()
 time.sleep(5)
 press(0xFFE3, 0xFFEB, ord("j"))
