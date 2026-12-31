@@ -39,12 +39,13 @@ to reset a preference. See [Preferences.swift](../Sources/DiveKit/Preferences.sw
 | `touchPauses off\|touch` | on | Moving, scrolling, clicking or typing stops Hover at once, a drag or a text under way included; it goes on when you let go, from a new look at the screen. `off`: your input only delays the next action. `touch`: a finger that lands on the trackpad without moving does too (experimental) |
 | `touchResume -float S` | `2` | Seconds without your input before a task paused by `touchPauses` goes on |
 | `clickGuard -bool NO` | on | Do not click if the target changed since Holo's screenshot |
-| `liveCaptions -bool YES` | off | Show each word heard and each step in the orb's capsule, as **Hover → Show Live Captions**, instead of “Listening” and “Working” |
+| `liveCaptions -bool YES` | off | Show each word heard and each step in the orb's capsule, as **Hover → Show Live Captions**, instead of “Working” |
 | `glassLook -bool NO` | on | Draw the orb and the menu bar icon as an octopus of glass, which shows with its arms what Hover is doing, and point with an arrow of glass instead of a ring, as **Hover → Glass Look** (also in Settings → Advanced) |
 | `steadyCaption -bool NO` | on | With live captions, between two actions, keep showing the last one; "Thinking harder…" only while the model reasons |
 | `accessibility -bool NO` | on | Allow corrections to a unique, nearby control with the requested label |
 | `chromePages role\|enhanced\|off` | `role` | How Chrome is asked to show its pages to Accessibility: its basic mode, or screen reader mode (slower, can upset window managers) if fields in pages are not found |
 | `hybridControls -bool NO` | on | Bind foreground clicks to native controls and validate them again before dispatch |
+| `namedClicks -bool NO` | on | When you name several controls ("File, Export to PDF"), Holo gives them in one reply: Hover waits for each and clicks it by its exact name through Accessibility, only if there is just one. What may send, delete or change something, and boxes, are always seen first |
 | `reuseTabs -bool NO` | on | Go to a tab that is already open for an address instead of opening it again |
 | `orderedArguments -bool NO` | on | Send tool arguments in a fixed order. Off: a random order at each launch, with which some arguments cannot be given |
 | `taskEvidence -bool NO` | on | Disable task reminders, enhanced tool guidance and local foreground edit and outcome checks |

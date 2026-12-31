@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><title>Desk</title>
+<style>
+body{margin:0;font:16px -apple-system,sans-serif;color:#222;background:#f6f6f8}
+nav{display:flex;gap:4px;padding:8px 16px;background:#fff;border-bottom:1px solid #ddd}
+main{padding:28px 40px}button,a{font:inherit;padding:8px 14px;border:1px solid #ccc;border-radius:7px;background:#fff;color:#222;text-decoration:none;cursor:pointer}
+nav button{border:0}.menu{position:absolute;background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 6px 20px #0003;padding:6px;display:grid}
+.menu button{border:0;text-align:left}.row{display:flex;gap:16px;align-items:center;padding:12px;background:#fff;border:1px solid #e3e3e3;margin:6px 0;border-radius:8px}
+.row span{flex:1}label{display:block;margin:14px 0}
+</style><nav></nav><main></main>
+<script>
+// One made-up app. Each view comes a moment after the click that asks for it, as in a real one.
+const state={done:[],alerts:true};window.__state=state
+const el=(t,text,f)=>{const e=document.createElement(t);e.textContent=text;if(f)e.onclick=f;return e}
+const later=f=>setTimeout(f,350)
+const did=x=>()=>{state.done.push(x);document.querySelector('.menu')?.remove();main('Done',[el('p',x+' is done.')])}
+const main=(title,items)=>{const m=document.querySelector('main');m.replaceChildren(el('h2',title),...items)}
+const row=(name,...buttons)=>{const r=el('div','');r.className='row';r.append(el('span',name),...buttons);return r}
+function menu(e,items){document.querySelector('.menu')?.remove();const b=e.currentTarget.getBoundingClientRect();later(()=>{const m=el('div','');m.className='menu';m.style.left=Math.min(b.left,1000)+'px';m.style.top=b.bottom+6+'px';for(const [n,f] of items)m.append(el('button',n,f));document.body.append(m)})}
+const views={
+ home(){main('Projects',['Budget','Roadmap','Hiring'].map(n=>row(n,el('button','⋯ '+n+' menu',e=>menu(e,[['Rename',did('rename '+n)],['Duplicate',did('duplicate '+n)],['Share link',did('share '+n)]])))))},
+ settings(){main('Settings',['General','Notifications','Sound','Privacy'].map(n=>row(n+' settings',el('button',n,()=>later(views[n.toLowerCase()])))))},
+ general(){main('General',[el('p','Version 4.2')])},
+ privacy(){main('Privacy',[el('p','Nothing is shared.')])},
+ notifications(){main('Notifications',[row('When you are told',el('button','Schedule',()=>later(()=>main('Schedule',[el('p','Quiet hours'),el('button','Weekends only',did('weekends'))])))),row('How',el('button','Badges',did('badges')))])},
+ sound(){const l=el('label',''),c=el('input','');c.type='checkbox';c.checked=state.alerts;c.onchange=()=>state.alerts=c.checked;l.append(c,' Alert sounds');main('Sound',[l])},
+ orders(){main('Orders',[['1041','€120'],['1042','€310'],['1043','€85']].map(([n,p])=>row('Order '+n+' · '+p,el('button','Details',()=>{state.done.push('details '+n);main('Order '+n,[el('p','Paid '+p)])}))))},
+ reports(){main('Reports',[el('button','Monthly',()=>later(()=>main('Monthly',[el('p','12 pages')]))),el('button','Quarterly',()=>later(()=>main('Quarterly report',[el('p','4 pages'),el('button','Download CSV',did('csv')),el('button','Print',did('print'))])))])},
+}
+const nav=document.querySelector('nav')
+nav.append(el('button','File',e=>menu(e,[['New project',did('new')],['Import…',did('import')],['Export to PDF',did('pdf')],['Page setup',did('page setup')]])),
+ ...['Home','Orders','Reports','Settings'].map(n=>el('button',n,()=>later(views[n.toLowerCase()]))))
+views.home()
+</script>

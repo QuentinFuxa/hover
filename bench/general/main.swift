@@ -149,7 +149,9 @@ func checkField(_ probe: Object) throws -> Object {
             kept = input["kept"] as? [String]
             listed = kept ?? []
             said = [text]
-            let hints = Agent.hints(for: text + inFront) + (kept == nil ? [] : [Memory.note(listed, changes: true)].compactMap(\.self))
+            let hints =
+                Agent.hints(for: text + inFront) + (input["named"] as? Bool == true ? [NamedClick.hint] : [])
+                + (kept == nil ? [] : [Memory.note(listed, changes: true)].compactMap(\.self))
             let prompt =
                 "The user says: " + text + (hints.isEmpty ? "" : "\n(Notes: " + hints.joined(separator: " ") + ")")
             history = [.system(Agent.systemPrompt()), .user(prompt)]
@@ -197,7 +199,10 @@ func checkField(_ probe: Object) throws -> Object {
         var context = TaskEvidence.applying(notice, to: history)
         if input["images"] as? String ?? (own ? "cache" : "inline") == "cache" { context = steady.next(context) }
         let schemas = HoloTools.schemas(for: request + inFront)
-        let tools = (enabled ? TaskEvidence.tools(schemas) : schemas) + (kept == nil ? [] : Memory.tools(listed))
+        // `named`: with click_named, which the app adds outside HoloTools.
+        let tools =
+            (enabled ? TaskEvidence.tools(schemas) : schemas) + (input["named"] as? Bool == true ? [NamedClick.schema] : [])
+            + (kept == nil ? [] : Memory.tools(listed))
         // As the app does by default ("task"): no reasoning on the first step, then at every one, at the server's temperature.
         let reasons = input["thinking"] as? Bool == true
         var options = (reasons && step > 1 ? ThinkingDecision.forced : .routine).options(model: model)
@@ -241,7 +246,9 @@ func checkField(_ probe: Object) throws -> Object {
             for call in previous {
                 let step = HoloTools.translate(name: call.name, args: call.args)
                 var action: Object = ["name": call.name, "args": call.args]
-                if let known = kept, [Memory.remember, Memory.forget].contains(call.name) {
+                if call.name == NamedClick.name {
+                    action["seen"] = NamedClick.needsLook(call.args["name"] as? String ?? "")
+                } else if let known = kept, [Memory.remember, Memory.forget].contains(call.name) {
                     switch Memory.call(call.name, call.args, kept: known, listed: listed, said: said) {
                     case .changed(let change): kept = change.after
                     case .refused(let why): action["invalid"] = "✗ " + why
