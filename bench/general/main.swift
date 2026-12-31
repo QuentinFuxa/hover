@@ -144,7 +144,7 @@ func checkField(_ probe: Object) throws -> Object {
             refused = false
             request = text
             inFront = MapView.words(input["title"] as? String)
-            let hints = Agent.hints(for: text + inFront)
+            let hints = Agent.hints(for: text + inFront) + (input["named"] as? Bool == true ? [NamedClick.hint] : [])
             let prompt =
                 "The user says: " + text + (hints.isEmpty ? "" : "\n(Notes: " + hints.joined(separator: " ") + ")")
             history = [.system(Agent.systemPrompt()), .user(prompt)]
@@ -192,7 +192,8 @@ func checkField(_ probe: Object) throws -> Object {
         var context = TaskEvidence.applying(notice, to: history)
         if input["images"] as? String ?? (own ? "cache" : "inline") == "cache" { context = steady.next(context) }
         let schemas = HoloTools.schemas(for: request + inFront)
-        let tools = enabled ? TaskEvidence.tools(schemas) : schemas
+        // `named`: with click_named, which the app adds outside HoloTools.
+        let tools = (enabled ? TaskEvidence.tools(schemas) : schemas) + (input["named"] as? Bool == true ? [NamedClick.schema] : [])
         // As the app does by default ("task"): no reasoning on the first step, then at every one, at the server's temperature.
         let reasons = input["thinking"] as? Bool == true
         var options = (reasons && step > 1 ? ThinkingDecision.forced : .routine).options(model: model)
@@ -236,7 +237,8 @@ func checkField(_ probe: Object) throws -> Object {
             for call in previous {
                 let step = HoloTools.translate(name: call.name, args: call.args)
                 var action: Object = ["name": call.name, "args": call.args]
-                if let error = step.error { action["invalid"] = error }
+                if let error = step.error, call.name != NamedClick.name { action["invalid"] = error }
+                if call.name == NamedClick.name { action["seen"] = NamedClick.needsLook(call.args["name"] as? String ?? "") }
                 if step.risky != nil { action["sensitive"] = true }
                 actions.append(action)
             }
