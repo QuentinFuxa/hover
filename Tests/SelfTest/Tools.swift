@@ -123,7 +123,7 @@ import Foundation
         ("go_to_url", ["url": "wikipedia.org"], ["url wikipedia.org"]),
         ("set_volume", ["volume": "30"], ["volume 30"]),
         ("wait", ["seconds": 9], ["wait 5000"]),
-        ("point_at", ["x": 300, "y": 980, "note": "Ici"], ["clear pointer", "circle 300,980,28 purple id pointer", "label 300,985 purple id pointer : Ici"]),
+        ("point_at", ["x": 300, "y": 980, "note": "Ici"], ["circle 300,980,28 purple id pointer : Ici"]),
     ]
     for (name, args, expected) in cases {
         let step = HoloTools.translate(name: name, args: args)
@@ -163,7 +163,7 @@ import Foundation
     check(
         HoloTools.translate(name: "click", args: ["element": "Note", "x": 1, "y": 2, "hold": "shift"]).caption == "Click · Note (shift)",
         "held key in the caption")
-    check(HoloTools.schemas.count == 35, "35 tools declared")
+    check(HoloTools.schemas.count == 36, "36 tools declared")
     // The order of a tool's arguments decides which ones the model can give (see ToolJSON).
     func sent(_ tool: [String: Any]) -> [String] {
         let json = String(decoding: try! ToolJSON.encode([tool]), as: UTF8.self)

@@ -181,6 +181,8 @@ def act(page, hover, name, a):
         page.mouse.down()
         page.mouse.move(*at("x2", "y2"), steps=10)
         page.mouse.up()
+    elif name == "mark_screen":
+        pass  # for the eyes of a user
     elif name in ("move_to", "point_at"):
         page.mouse.move(*at())
     elif name == "wait":

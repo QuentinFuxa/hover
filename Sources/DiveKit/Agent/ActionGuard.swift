@@ -156,7 +156,7 @@ import ApplicationServices
     /// Lets an action go, or asks and waits.
     func weigh(_ action: Action, _ scene: Scene) async -> Outcome {
         let confirms = opened
-        if !["wait", "scroll", "move_to", "hover", "zoom", "center", "point_at"].contains(action.tool) { opened = nil }
+        if !["wait", "scroll", "move_to", "hover", "zoom", "center", "point_at", ScreenMarks.tool].contains(action.tool) { opened = nil }
         var effect: ActionGate.Effect?, verdict = action.verdict
         switch action.reading {
         case .free: return .go

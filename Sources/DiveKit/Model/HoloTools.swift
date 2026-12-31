@@ -54,9 +54,18 @@ public enum HoloTools {
         "polygon", "outline", "trace", "contour", "delimit", "boundary", "boundaries", "draw around", "perimeter", "area of", "google earth",
     ]
 
-    /// `app`: the app worked in, by its bundle ID, for the tools of its own (`AppEvents`), and whether it is `inFront`.
+    /// What people say when they want to see something shown or drawn on the screen.
+    static let markWords = [
+        "show me how", "show me where", "teach", "learn how", "how do i", "how do you", "how to", "how can i", "how would i", "step by step", "guide me",
+        "walk me", "tutorial", "on the screen", "on my screen", "on screen", "highlight", "circle", "annotat", "underline", "point out", "point at", "arrow",
+        "mark ", "draw", "label", "wrong with", "is wrong", "differen", "compare", "critique", "feedback", "checklist", "score",
+    ]
+
+    /// `app`: the app worked in, by its bundle ID, for the tools of its own (`AppEvents`), and whether it is `inFront`. `marked`: something is drawn
+    /// on the screen, which Holo may have to change.
     public static func schemas(
-        for request: String, displays: Int = 1, spreadsheet: Bool = false, finder: Bool = false, app: String? = nil, inFront: Bool = false
+        for request: String, displays: Int = 1, spreadsheet: Bool = false, finder: Bool = false, app: String? = nil, inFront: Bool = false,
+        marked: Bool = false
     ) -> [[String: Any]] {
         let t = " " + (request + " " + SpokenLanguage.inEnglish(request)).lowercased().folding(options: .diacriticInsensitive, locale: nil) + " "
         func has(_ words: [String]) -> Bool { words.contains { t.contains($0) } }
@@ -71,7 +80,8 @@ public enum HoloTools {
         }
         if !has(pixelWords) { skip.insert("pixel_art") }
         if !has(outlineWords) { skip.insert("trace_area") }
-        if !SpokenLanguage.readable(request) { skip.subtract(["zoom", "copy_part", "copy_region", "copy_table", "scroll_to_end"]) }
+        if !marked, !has(markWords) { skip.insert(ScreenMarks.tool) }
+        if !SpokenLanguage.readable(request) { skip.subtract(["zoom", "copy_part", "copy_region", "copy_table", "scroll_to_end", ScreenMarks.tool]) }
         if !spreadsheet { skip.formUnion(Spreadsheet.tools) }
         if !finder { skip.formUnion(FinderFiles.tools) }
         #if !os(macOS)
@@ -162,6 +172,39 @@ public enum HoloTools {
         tool(
             "point_at", "Show the user where something is on screen, without clicking",
             ["element": element, "x": x, "y": y, "note": ["type": "string", "description": "Short label shown next to it"]], ["x", "y"]),
+        tool(
+            ScreenMarks.tool,
+            "Draw over the user's screen, for their eyes only: nothing changes in their apps. For a user who wants to be shown or taught how to do something, "
+                + "to see what is wrong or different on the screen, or to see words, a list or a score drawn there. Not a step of a task they want done. "
+                + "New marks replace those before, except the texts that stay. A mark also goes away by itself when what is under it moves.",
+            [
+                "marks": [
+                    "type": "array",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "text": [
+                                "type": "string",
+                                "description": "The text itself, or a few words beside another mark: what to do there, what is wrong. \"\" when it needs none",
+                            ],
+                            "x1": x, "y1": y, "x2": x, "y2": y, "kind": ["type": "string", "enum": ScreenMark.Kind.allCases.map(\.rawValue)],
+                            "color": ["type": "string", "enum": CommandParser.colors.sorted()], "large": ["type": "boolean"],
+                            "name": ["type": "string", "description": "To check it off or erase it later, e.g. idea1"],
+                            "stays": ["type": "boolean", "description": "For a text about no place on the page (an idea of a list, a score): true"],
+                        ], "required": ["text", "x1", "y1", "x2", "y2", "kind"],
+                    ],
+                    "description":
+                        "box, circle: the top-left and bottom-right corners of what they go around. arrow: its tail, then the place it points at. What to say about "
+                        + "these goes in their own text, which is put where it hides nothing, not in another mark. "
+                        + "text: its corners, on an empty part of the screen. [] to only check or erase.",
+                ],
+                "wait": [
+                    "type": "boolean",
+                    "description": "true when the user must now do the step shown: you get the new screen once they have. Show one step at a time.",
+                ],
+                "check": ["type": "array", "items": ["type": "string"], "description": "Names of texts to check off, once what they say is done"],
+                "erase": ["type": "array", "items": ["type": "string"], "description": "Names of marks to erase, or [\"all\"]"],
+            ], ["marks", "wait"]),
         tool(
             "look_at_display", "Show another display (numbered in the context) in the next screenshots",
             ["display": ["type": "integer", "description": "Display number, from 1"]], ["display"]),
@@ -402,9 +445,8 @@ public enum HoloTools {
         case "point_at":
             guard let x = num("x"), let y = num("y") else { step.error = "point_at needs x and y."; return step }
             let cx = Int(min(1000, max(0, x))), cy = Int(min(1000, max(0, y)))
-            step.lines = ["clear pointer", "circle \(cx),\(cy),28 purple id pointer"]
-            let note = (args["note"] as? String) ?? what ?? ""
-            if !note.isEmpty { step.lines.append("label \(cx),\(min(985, cy + 45)) purple id pointer : \(note)") }
+            let note = ((args["note"] as? String) ?? what ?? "").replacingOccurrences(of: "\n", with: " ")
+            step.lines = ["circle \(cx),\(cy),28 purple id pointer" + (note.isEmpty ? "" : " : " + note)]
             step.caption = caption("Here")
         case "look_at_display":
             guard let n = num("display") ?? num("number"), (1..<100).contains(n) else { step.error = "look_at_display needs a display number."; return step }

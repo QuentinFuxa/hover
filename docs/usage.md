@@ -252,6 +252,22 @@ Later, or after you stop a task, Hover starts afresh, unless you are answering a
 
 Opening a second copy brings the running app to the front.
 
+## Shown on your screen
+
+Hover can draw over your screen: a box, a circle, an arrow, a line or a few words. Only you see it. Nothing changes in your apps, your
+clicks go through, and it is in no screenshot.
+
+- **Learn an app.** “Show me how to export this as a PDF”: Hover marks the one thing to do now and waits. You do it, Hover looks at the new
+  screen and marks the next one. Say or type something at any time. Without a move from you for ten minutes, it stops.
+- **Point at what it means.** “Circle the errors”, “What is wrong with this page?”, “Compare these two offers”.
+- **Keep something in view.** “Write three ideas on the screen, then do them and check them off”, “Keep the score”.
+
+A mark goes away when what is under it scrolls or changes: it would point at something else. To know it, Hover looks at the screen after
+a click, a key or a scroll. That picture stays on your computer. A text that points at nothing, such as a list, stays until the
+conversation ends. Press Esc when no task is running, or choose **Clear Drawings** in the menu, to erase everything.
+
+This needs your screen: it does not work [in the background](#working-in-the-background).
+
 ## Spreadsheets
 
 With Numbers or Excel in front, Hover reads and edits the sheet itself instead of clicking in cells: “Add a total under

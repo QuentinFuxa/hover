@@ -102,7 +102,11 @@ public struct Ink: Equatable, Sendable {
     public var shape: Shape
     public var color: String
     public var id: String?
-    public init(shape: Shape, color: String = "red", id: String? = nil) { self.shape = shape; self.color = color; self.id = id }
+    /// The words beside a shape.
+    public var note: String?
+    public init(shape: Shape, color: String = "red", id: String? = nil, note: String? = nil) {
+        self.shape = shape; self.color = color; self.id = id; self.note = note
+    }
 }
 
 public struct CommandError: Error, Equatable, Sendable, CustomStringConvertible {
@@ -292,12 +296,13 @@ public enum CommandParser {
 
     private static func parseInk(_ name: String, rest: String, words: [String]) -> Result<Command, CommandError> {
         func fail(_ m: String) -> Result<Command, CommandError> { .failure(CommandError(m)) }
-        // label X,Y [COLOR] : TEXT
+        // label X,Y [COLOR] : TEXT, and the words beside another shape
         var head = words, labelText = ""
-        if name == "label" {
-            guard let colon = rest.firstIndex(of: ":") else { return fail("Use label X,Y [COLOR] : TEXT.") }
+        if let colon = rest.firstIndex(of: ":") {
             labelText = rest[rest.index(after: colon)...].trimmingCharacters(in: .whitespaces)
             head = rest[..<colon].split(separator: " ").map(String.init)
+        } else if name == "label" {
+            return fail("Use label X,Y [COLOR] : TEXT.")
         }
         var color = "red", id: String?, args: [String] = []
         var i = 0
@@ -324,7 +329,7 @@ public enum CommandParser {
             guard args.count == 1, let p = point(args[0]), !labelText.isEmpty else { return fail("Use label X,Y [COLOR] : TEXT.") }
             shape = .label(x: p.0, y: p.1, text: labelText)
         }
-        return .success(.ink(Ink(shape: shape, color: color, id: id)))
+        return .success(.ink(Ink(shape: shape, color: color, id: id, note: name == "label" || labelText.isEmpty ? nil : labelText)))
     }
 
     static func parseSpeed(_ s: String) -> Command.Speed? {
