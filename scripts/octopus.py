@@ -7,6 +7,7 @@
     uv run scripts/octopus.py icon          Resources/HoverIcon.png and mintlify/favicon.png
     uv run scripts/octopus.py acts [ACT..]  the sheets of the orb, and heads.json
     uv run scripts/octopus.py welcome       the one of setup
+    uv run scripts/octopus.py pointer       the arrow, cut in the same gel
     uv run scripts/octopus.py look FILE     a few images of each act in their circle, to judge
 
 The orb is round, and so is everything here: `MIDDLE` is the middle of the orb, the arms, the keys and the headphones follow its
@@ -23,7 +24,7 @@ import moderngl
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.cluster.vq import kmeans2
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -362,6 +363,50 @@ def welcome():
     save(sheet, ACTS / "welcome.png")
 
 
+def pointer():
+    """36 images of the arrow, its light on a slow round. Its tip is where `Companion.swift` expects it."""
+    side, fine, columns, n, passes = 120, 4, 9, 36, 48
+    span, tip, seen = 2.433, np.array([-0.771, 0.854]), np.array([0.18, 0.84])
+    ctx = moderngl.create_standalone_context(require=330)
+    source = (
+        (Path(__file__).parent / "octopus.glsl").read_text().replace("#version 330", "#version 330\n#define ARROW", 1)
+    )
+    prog = ctx.program(
+        vertex_shader="#version 330\nin vec2 p; void main() { gl_Position = vec4(p, 0, 1); }", fragment_shader=source
+    )
+    square = ctx.simple_vertex_array(prog, ctx.buffer(np.array([-1, -1, 3, -1, -1, 3], "f4").tobytes()), "p")
+    f = ctx.framebuffer([ctx.texture((side * fine, side * fine), 4, dtype="f4")])
+    f.use()
+    ctx.enable(moderngl.BLEND)
+    ctx.blend_func = moderngl.ONE, moderngl.ONE
+    values = dict(res=side * fine, zoom=span / 2 / 2.3704, pitchC=1, pitchS=0, cut=1, middle=tuple(tip - (seen - 0.5) * span), skyA=linear("FBF9FF"), skyB=linear("D9CFFB"))  # fmt: skip
+    for name, v in values.items():
+        if name in prog:
+            prog[name] = v
+    sheet = np.zeros((n // columns * side, columns * side, 4))
+    for i in range(n):
+        f.clear()
+        prog["turn"] = 2 * np.pi * i / n
+        for k in range(passes):
+            prog["pass_"] = k + 1
+            square.render()
+        a = np.frombuffer(f.read(components=4, dtype="f4"), "f4").reshape(side * fine, side * fine, 4)[::-1] / passes
+        # What is under its heart shows a little. Its skin is whole, to be seen on any background.
+        a = (
+            a
+            * (1 - 0.16 * np.clip((distance_transform_edt(a[..., 3] > 0.5) / side / fine - 0.012) / 0.07, 0, 1))[
+                ..., None
+            ]
+        )
+        a = a.reshape(side, fine, side, fine, 4).mean((1, 3))
+        c = a[..., :3] / np.maximum(a[..., 3:], 1e-4)
+        c = np.where(c > 0.8, 0.8 + 0.2 * (1 - np.exp(-(c - 0.8) / 0.2)), c)
+        c = np.clip(np.where(c > 0.0031308, 1.055 * np.maximum(c, 0) ** (1 / 2.4) - 0.055, 12.92 * c), 0, 1)
+        r, q = i // columns * side, i % columns * side
+        sheet[r : r + side, q : q + side] = np.dstack([c * a[..., 3:], a[..., 3:]])
+    save(sheet, ACTS / "pointer.png")
+
+
 def icon():
     n = 1024
     a = frame(n, 260, np.array([REST, REST]), eyes=True, cut=False, across=4.575, above=0.40)[..., :3]
@@ -396,7 +441,7 @@ if __name__ == "__main__":
     what, *more = sys.argv[1:] or ["-h"]
     if what == "acts":
         acts(more)
-    elif what in ("welcome", "icon", "look"):
+    elif what in ("welcome", "pointer", "icon", "look"):
         globals()[what](*more)
     else:
         sys.exit(__doc__)
