@@ -73,7 +73,7 @@ import Foundation
                 URLQueryItem(name: "redirect_uri", value: redirect.absoluteString),
                 URLQueryItem(name: "code_challenge", value: challenge(verifier)),
                 URLQueryItem(name: "code_challenge_method", value: "S256"),
-                URLQueryItem(name: "client", value: "hover"),
+                // TODO: `client=hover` (#86), once the sign-in accepts it: on 2026-12-31 it answers 422, and nobody can sign in.
             ]
             return open(url.url!)
         }

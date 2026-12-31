@@ -34,7 +34,7 @@ import Foundation
                     func field(_ name: String) -> String? { query.first { $0.name == name }?.value }
                     check(url.scheme == "https" && url.host == "portal.api.eu.hcompany.ai" && url.path == "/api/auth/authorize", "use the H portal")
                     check(field("provider") == "google" && field("code_challenge_method") == "S256" && field("code_verifier") == nil, "send only the challenge")
-                    check(field("client") == "hover", "the portal knows which app signs in")
+                    check(field("client") == nil, "the sign-in does not send a name the portal refuses")
                     challenge = field("code_challenge") ?? ""
                     check(challenge.count == 43 && challenges.insert(challenge).inserted, "new PKCE challenge on every attempt")
                     redirect = field("redirect_uri") ?? ""
