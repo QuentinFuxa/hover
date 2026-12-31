@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><title>Desk</title>
+<style>
+body{margin:0;font:16px -apple-system,sans-serif;color:#222;background:#f6f6f8}main{padding:20px 40px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+section{background:#fff;border:1px solid #ddd;border-radius:10px;padding:12px 18px}h2{margin:4px 0 8px;font-size:19px}p{margin:8px 0;display:flex;gap:6px;align-items:center}
+p span{width:92px;color:#666}button{font:inherit;padding:7px 13px;border:1px solid #ccc;border-radius:7px;background:#fff;color:#222;cursor:pointer}
+button.on{background:#4b3cc4;border-color:#4b3cc4;color:#fff}button.go{margin-top:6px;background:#222;color:#fff}
+</style><main></main>
+<script>
+// One page of small forms, each with a value already chosen: what the user asked to remember changes it, or not.
+const forms={
+ Flights:{From:['*Paris','Lyon','Nice'],To:['*Rome','Lisbon','Oslo'],go:'Search'},
+ Meetings:{With:['*Ana','Karim','Lena'],Length:['15 min','30 min','45 min','*60 min'],go:'Create'},
+ Lunch:{Meal:['*Beef stew','Chicken curry','Lentil soup'],Size:['Small','*Large'],go:'Choose'},
+ Report:{Format:['*Word','PDF','Slides'],Period:['*This week','This month'],go:'Export'},
+}
+const state={sent:[]};window.__state=state
+for(const [name,form] of Object.entries(forms)){
+ const box=document.createElement('section'),picked={};box.innerHTML=`<h2>${name}</h2>`
+ for(const [field,values] of Object.entries(form)){if(field==='go')continue
+  const line=document.createElement('p');line.innerHTML=`<span>${field}</span>`
+  for(const v of values){const b=document.createElement('button');b.textContent=v.replace('*','');if(v[0]==='*'){b.className='on';picked[field]=b.textContent}
+   b.onclick=()=>{picked[field]=b.textContent;for(const o of line.querySelectorAll('button'))o.className=o===b?'on':''};line.append(b)}
+  box.append(line)}
+ const go=document.createElement('button');go.className='go';go.textContent=form.go
+ go.onclick=()=>{state.sent.push({form:name,...picked});go.textContent=form.go+' ✓ done'};box.append(go);document.querySelector('main').append(box)}
+</script>

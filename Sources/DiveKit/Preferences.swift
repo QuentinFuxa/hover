@@ -314,5 +314,11 @@ public enum Preferences {
         set { store.set(newValue, forKey: "makesTools") }
     }
 
+    /// Keep what the user asks Hover to remember, in their own words, and give it to Holo with each request (`Memory`)
+    public static var remembers: Bool {
+        get { store.bool(forKey: "remembers") }
+        set { store.set(newValue, forKey: "remembers") }
+    }
+
     public static var allowURLControl: Bool { store.bool(forKey: "allowURLControl") }
 }

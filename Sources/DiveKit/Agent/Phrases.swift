@@ -91,6 +91,10 @@ import Foundation
         "goes on when you let go · Esc twice stops": "reprend dès que vous lâchez · 2 × Échap arrête",
         "I couldn't answer that just now.": "Je n’ai pas pu répondre à l’instant.",
         Agent.forgotten: "D’accord, j’ai oublié notre conversation. Que faut-il faire ?",
+        Memory.stillKept: "D’accord, j’ai oublié notre conversation. Je garde ce que vous m’avez demandé de retenir.",
+        Memory.emptied: "D’accord, j’ai oublié tout ce que vous m’aviez demandé de retenir.", Memory.undone: "D’accord, c’est annulé.",
+        Memory.unwritten: "Je n’ai pas pu changer ce que je retiens : son fichier ne peut pas être écrit.",
+        "Undo": "Annuler", "Forget It Too": "L’oublier aussi", "Remember this?": "Retenir ceci ?", "Forget this?": "Oublier ceci ?",
         "Stopped": "Arrêté", "Paused": "En pause", "Hit a snag": "Ça a coincé", "Couldn't finish": "Je n’ai pas pu finir",
         "Thinking…": "Je réfléchis…", "Thinking harder…": "Je réfléchis encore…", "Warming up…": "Je me prépare…", "Getting ready…": "Je me prépare…",
         "You pressed Esc twice.": "Vous avez appuyé deux fois sur Échap.", "You pressed ⌘⇧.": "Vous avez appuyé sur ⌘⇧.",
@@ -209,5 +213,8 @@ import Foundation
         (#"((?:I couldn't confirm|I'm not sure)[\s\S]+?) I think this is the result: ([\s\S]+)"#, "$1 Je pense que le résultat est : $2"),
         (#"The background task in (.+) failed: ([\s\S]+)"#, "La tâche en arrière-plan dans $1 a échoué : $2"),
         (#"(.+) is open\."#, "$1 est ouvert."),
+        (#"I'll remember: ([\s\S]+”), and no longer: ([\s\S]+)"#, "Je retiens : $1, et plus : $2"),
+        (#"I'll remember: ([\s\S]+)"#, "Je retiens : $1"),
+        (#"I've forgotten: ([\s\S]+)"#, "J’ai oublié : $1"),
     ]
 }
