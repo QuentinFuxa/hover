@@ -180,7 +180,8 @@ import Foundation
         check((try? route("Type 'Mail' in Notes in the background", injected)) == nil, "single quoted text cannot choose an app")
         check((try? route(action, injected, tool: "open_app")) == nil, "the router cannot execute a tool")
         for tool in [
-            "copy_part", "copy_region", "look_at_display", "drag_and_drop", "point_at", "move_to", "draw_diagram", "pixel_art", "trace_area", "unknown",
+            "copy_part", "copy_region", "look_at_display", "drag_and_drop", "point_at", ScreenMarks.tool, "move_to", "draw_diagram", "pixel_art", "trace_area",
+            "unknown",
         ] {
             check(!BackgroundRequest.permits(tool, browser: true), "blocked background tool \(tool)")
         }

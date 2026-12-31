@@ -231,6 +231,7 @@ export async function workspace(browser, web = false, client = null) {
     let response = 'OK'
     switch (name) {
       case 'answer':
+      case 'mark_screen': // for the eyes of a user
         break
       case 'hover':
       case 'move_to':

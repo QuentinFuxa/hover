@@ -19,19 +19,6 @@ public struct BatchResult: Sendable {
     public var report: String { results.map(\.description).joined(separator: "\n") }
 }
 
-/// A drawing mapped to desktop points, for the overlay (never captured).
-public enum InkEvent: Sendable {
-    public enum Shape: Sendable {
-        case rect(CGRect)
-        case circle(center: CGPoint, radius: CGFloat)
-        case line(CGPoint, CGPoint)
-        case arrow(CGPoint, CGPoint)
-        case label(CGPoint, String)
-    }
-    case add(Shape, color: String, id: String?)
-    case clear(id: String?)
-}
-
 /// Runs command lines against the desktop. Semantics: lines run in order,
 /// the first failure skips the rest and releases everything held, and user input
 /// interrupts the batch.
@@ -45,7 +32,7 @@ public enum InkEvent: Sendable {
     /// `confirm`: asks TEXT at a desktop point, and waits for the answer. False unless the user agreed.
     public var onConfirm: ((String, CGPoint) async -> Bool)?
     /// Drawings for the user only.
-    public var onInk: ((InkEvent) -> Void)?
+    let marks = ScreenMarks()
     /// Set by the takeover monitor when the user clicks or types.
     public var userInterrupted = false
     /// Grid point of the last click/drag/scroll — where keyboard input most likely lands.
@@ -121,6 +108,8 @@ public enum InkEvent: Sendable {
 
     /// The user's clicks and keys so far.
     private(set) var userActs = 0
+    /// When the last one was, and whether it was a key.
+    var lastAct: (at: Double, key: Bool) { (max(lastButton, lastKey), lastKey > lastButton) }
 
     public func noteUser(_ activity: UserActivity) {
         if activity == .button { userTouched = true }
@@ -403,7 +392,6 @@ public enum InkEvent: Sendable {
         pageClick = nil
         clipboard.reset(); mayPaste = false
         input.releaseAll()
-        onInk?(.clear(id: nil))
     }
 
     /// Forgets what belongs to the request before. A voice session makes many without `reset`.
@@ -579,9 +567,9 @@ public enum InkEvent: Sendable {
             agreed()  // their click or key was the answer
             return "the user agreed"
         case .ink(let ink):
-            onInk?(.add(map(ink.shape, frame), color: ink.color, id: ink.id)); return nil
+            marks.add(mark(ink, frame), on: frame); return nil
         case .inkClear(let id):
-            onInk?(.clear(id: id)); return nil
+            marks.erase(id); return nil
         case .say(let text):
             batch.said.append(text); onSay?(text); return nil
         case .done(let summary):
@@ -627,16 +615,19 @@ public enum InkEvent: Sendable {
         }
     }
 
-    private func map(_ shape: Ink.Shape, _ frame: Frame) -> InkEvent.Shape {
-        switch shape {
-        case .rect(let x1, let y1, let x2, let y2):
-            let a = frame.point(x1, y1), b = frame.point(x2, y2)
-            return .rect(CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y)))
+    func mark(_ ink: Ink, _ frame: Frame) -> ScreenMark {
+        func made(_ kind: ScreenMark.Kind, _ a: CGPoint, _ b: CGPoint, _ text: String? = nil) -> ScreenMark {
+            // Purple is Hover's own colour.
+            ScreenMark(kind, from: a, to: b, text: text ?? ink.note ?? "", color: ink.color == "purple" ? nil : ink.color, name: ink.id)
+        }
+        switch ink.shape {
+        case .rect(let x1, let y1, let x2, let y2): return made(.box, frame.point(x1, y1), frame.point(x2, y2))
         case .circle(let cx, let cy, let r):
-            return .circle(center: frame.point(cx, cy), radius: r * frame.bounds.width / 1000)
-        case .line(let x1, let y1, let x2, let y2): return .line(frame.point(x1, y1), frame.point(x2, y2))
-        case .arrow(let x1, let y1, let x2, let y2): return .arrow(frame.point(x1, y1), frame.point(x2, y2))
-        case .label(let x, let y, let text): return .label(frame.point(x, y), text)
+            let c = frame.point(cx, cy), r = r * frame.bounds.width / 1000
+            return made(.circle, CGPoint(x: c.x - r, y: c.y - r), CGPoint(x: c.x + r, y: c.y + r))
+        case .line(let x1, let y1, let x2, let y2): return made(.line, frame.point(x1, y1), frame.point(x2, y2))
+        case .arrow(let x1, let y1, let x2, let y2): return made(.arrow, frame.point(x1, y1), frame.point(x2, y2))
+        case .label(let x, let y, let text): return made(.text, frame.point(x, y), frame.point(x, y), text)
         }
     }
 

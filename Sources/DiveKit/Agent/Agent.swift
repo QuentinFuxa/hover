@@ -323,10 +323,22 @@ import ImageIO
         get { executor.onSecretPaste }
         set { executor.onSecretPaste = newValue }
     }
-    /// Drawings shown to the user only.
-    public var onInk: ((InkEvent) -> Void)? {
-        get { executor.onInk }
-        set { executor.onInk = newValue }
+    /// Shows what is drawn over the user's screen. All of it, each time something changes.
+    public var onMarks: (([ScreenMark]) -> Void)? {
+        get { executor.marks.onChange }
+        set {
+            executor.marks.onChange = newValue
+            executor.marks.busy = { [weak self] in self?.busy ?? false }
+            executor.marks.see = newValue == nil ? nil : { [weak self] in await self?.glance($0) }
+        }
+    }
+    public func eraseMarks() { executor.marks.erase(nil) }
+
+    /// The screen as it is now, to know whether a mark still points at what it was drawn for. It stays on this Mac.
+    private func glance(_ display: CGDirectDisplayID) async -> Frame? {
+        if let pictures { return pictures() }
+        if let screen, screen.running, screen.displayID == display, screen.app == nil { return screen.frame() }
+        return try? await ScreenCapture.capture(display: display, maxWidth: settings.maxWidth, pointer: false)
     }
 
     public nonisolated static func systemPrompt() -> String {
@@ -512,6 +524,7 @@ import ImageIO
         asks.overtaken()  // an instant command's question waits outside any task: a later "yes" must not do it
         log?.event("forgotten", [:])
         remembered = nil
+        eraseMarks()
         messages = Array(messages.prefix(1))
         conversation = UUID().uuidString
         corrections = []; screenTexts = []; steady = SteadyPrompt()
@@ -882,7 +895,7 @@ import ImageIO
     }
 
     public func stop(_ reason: String?) {
-        if reason != nil { wait = OrderWait(); openRequests = [] }
+        if reason != nil { wait = OrderWait(); openRequests = []; eraseMarks() }
         generation += 1
         endBackgroundTurn()
         backgroundActive = false
@@ -917,6 +930,7 @@ import ImageIO
 
     private func prepareSession(_ gen: Int, task: String, continuing: Bool = false) -> Bool {
         running = true
+        if !continuing { eraseMarks() }
         if standIn != nil {
             openConversation("", continuing: continuing)
             return true
@@ -2849,7 +2863,7 @@ import ImageIO
                 notes.append("That only says where you are. The user asked a question: find the answer on the page, then call answer with it.")
                 return nil
             }
-            if run.readsAll, run.contentChecks < 2, await moreBelow(frame: frame, gen: run.gen) {
+            if run.readsAll, run.contentChecks < 2, !executor.marks.hasPassing, await moreBelow(frame: frame, gen: run.gen) {
                 run.contentChecks += 1
                 notes.append(
                     "Not finished: the text goes on below (the page just scrolled to show it). Read the rest. "
@@ -2960,6 +2974,7 @@ import ImageIO
                 || (backgroundTurn != nil && !BackgroundRequest.permits(call.name, browser: Browser.isBrowser(target.name), app: target.bundleID))
                 || [
                     "scroll_to_end", "copy_part", "copy_region", "copy_table", "draw_diagram", "read_diagram", "pixel_art", "trace_area", "look_at_display",
+                    ScreenMarks.tool,
                     Watch.name,
                     Reflex.name,
                     Reflex.again,
@@ -2981,6 +2996,11 @@ import ImageIO
             }
         }
         if let result = await liveTool(call, c, &run, &turn) {
+            if !turn.failed { turn.completed += 1 }
+            return result
+        }
+        if call.name == ScreenMarks.tool {
+            let result = await markScreen(call, c, &run, &turn)
             if !turn.failed { turn.completed += 1 }
             return result
         }
@@ -3195,6 +3215,93 @@ import ImageIO
             Phrases.shown(Self.write(change.undone(in: Memory.kept)) ? Memory.undone : Memory.unwritten)
         }
         return Phrases.shown(told)
+    }
+
+    // MARK: showing instead of doing
+
+    /// Where the user clicked. A self-test sets its own.
+    lazy var userPointer: () -> CGPoint = { [unowned self] in executor.input.pointer }
+
+    /// How long a step shown to the user waits for them.
+    private static let stepPatience: TimeInterval = 600
+
+    /// Draws over the screen. With `wait`, the user does the step shown, then Holo looks again.
+    private func markScreen(_ call: HoloClient.ToolCall, _ c: StepContext, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult {
+        if turn.failed || turn.answer != nil { turn.outputs.append("skipped: an earlier call in this turn failed or answered"); return .next }
+        restartable = false; turn.ran = true
+        func refuse(_ why: String) -> CallResult { turn.outputs.append("✗ " + why); turn.failed = true; return .next }
+        if pictures == nil, let hidden = HiddenWindows.front { return refuse("\(hidden) is hidden from you: nothing was drawn.") }
+        let marks = executor.marks
+        let said: String
+        do { said = try marks.draw(call.args, on: c.frame) } catch { return refuse((error as? InputError)?.message ?? "\(error)") }
+        log?.event("marks", metrics: .init(step: run.step, length: marks.marks.count))
+        // Holo took a moment to answer: the page may have moved since its screenshot.
+        let drawn = marks.marks.count
+        await marks.check()
+        guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+        let shown = marks.marks.filter { !$0.stays }
+        let waits = call.args["wait"] as? Bool ?? ((call.args["wait"] as? String)?.lowercased() == "true")
+        guard waits, !shown.isEmpty else {
+            emit(run.gen, .caption("Showing"))
+            let moved = marks.marks.count < drawn
+            turn.outputs.append(
+                said
+                    + (moved
+                        ? " But what was under some of them has changed since your screenshot, and they are gone: look again."
+                        : " When nothing else is left to do, answer in one short sentence: they can read what you drew."))
+            turn.needsFreshFrame = turn.needsFreshFrame || moved
+            return .next
+        }
+        let started = ProcessInfo.processInfo.systemUptime
+        emit(run.gen, .asks(""))  // the words are where the step is
+        if settings.voiceReplies {
+            let words = shown.map(\.text).filter { !$0.isEmpty }.joined(separator: ". ")
+            if !words.isEmpty { mouth.say(words, locale: SpokenLanguage.voice(for: words, english: ears?.locale ?? Ears.preferredLocale())) }
+        }
+        let ended = await stepDone(from: c.frame, gen: run.gen)
+        guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+        executor.userInterrupted = false
+        touchesSeen = executor.pause.count  // what they did was the step
+        log?.event("stepShown", metrics: .init(step: run.step, waitMs: ms(since: started)))
+        emit(run.gen, .thinking)
+        run.readings.append(ended)
+        turn.outputs.append(said + " " + ended)
+        turn.needsFreshFrame = true
+        return .next
+    }
+
+    /// Waits until the user has done something that shows, and has let go.
+    private func stepDone(from shown: Frame, gen: Int) async -> String {
+        let start = ProcessInfo.processInfo.systemUptime, marks = executor.marks
+        var acts = executor.userActs, looked = start, onIt = false
+        while true {
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            if Task.isCancelled || !isCurrent(gen) { return "Stopped." }
+            // Words for someone else are sorted out before they come here.
+            if !steering.isEmpty { return "The user spoke before doing it." }
+            let now = ProcessInfo.processInfo.systemUptime, last = executor.lastAct
+            lastActivity = now
+            guard now - start < Self.stepPatience else {
+                return "The user has not done it in \(Int(Self.stepPatience / 60)) minutes. "
+                    + "Call answer: say where they are, and that they can ask you to go on."
+            }
+            // A click is over at once. Someone who types may be looking for the next key.
+            if executor.userActs != acts {
+                // A box that is ticked changes too little of the screen to tell.
+                if now - last.at < 0.2 { onIt = onIt || last.key || marks.marks.contains { $0.holds(userPointer()) } }
+                guard now - last.at > (last.key ? 1.5 : 0.6), !executor.pause.holdsButton() else { continue }
+                acts = executor.userActs
+                guard let seen = await glance(shown.displayID) else { continue }
+                if onIt || FrameDiff.effect(shown, seen, focus: nil) != .unchanged {
+                    return "The user did something there. Look at the new screen: if the step is done, show the next one; if not, show it again."
+                }
+            } else if now - looked > 1 {
+                // What no key or click tells: a password typed, an app that opens by itself.
+                looked = now
+                await marks.check()
+                if !marks.hasPassing { return "The place you showed has changed. Look at the screen: if the step is done, show the next one." }
+            }
+        }
     }
 
     // MARK: tools Holo makes
@@ -3973,7 +4080,7 @@ import ImageIO
             turn.failed = true
             return .next
         }
-        if run.readsAll, run.contentChecks < 2, await moreBelow(frame: frame, gen: run.gen) {
+        if run.readsAll, run.contentChecks < 2, !executor.marks.hasPassing, await moreBelow(frame: frame, gen: run.gen) {
             run.contentChecks += 1
             turn.outputs.append(
                 "✗ Not finished: the text goes on below (the page just scrolled to show it). Read the rest; "
@@ -4850,7 +4957,7 @@ import ImageIO
         let tools = HoloTools.schemas(
             for: request + steerLog + Self.pageInFront(), displays: Displays.all().count,
             spreadsheet: sheetApp() != nil, finder: finderApp() != nil, app: eventsApp()?.bundleID,
-            inFront: executor.background == nil)
+            inFront: executor.background == nil, marked: !executor.marks.marks.isEmpty)
         guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + namedClicks() + memoryTools() + liveTools() + extraTools() }
         let browser = executor.background.map { Browser.isBrowser($0.name) } ?? false
         return tools.filter {
@@ -5465,6 +5572,8 @@ import ImageIO
         if let g = f.grid(executor.input.pointer) { lines.append("Pointer at \(g.x),\(g.y).") }
         if executor.input.holdsAnything { lines.append("Held: \(executor.input.heldDescription).") }
         if let map = Displays.describe(shown: f.displayID, apps: Displays.appsByDisplay()) { lines.append(map) }
+        executor.marks.look(f)
+        if let drawn = executor.marks.note(f) { lines.append(drawn) }
         return lines.joined(separator: "\n")
     }
 
@@ -5659,6 +5768,15 @@ import ImageIO
             )
         }
         if let hours = SaidHours.hint(request) { out.append(hours) }
+        if has([" show me how", " teach me", " learn how", " step by step", " guide me", " walk me"]) {
+            out.append(
+                "The user wants to do it themselves: do not do it for them. With mark_screen, show the one thing to click or type now, with a few words on "
+                    + "why, and wait true. Then show the next from the new screen, until it is done. Open the app or page for them first if it is not in front."
+            )
+        }
+        if has([" on my screen", " on the screen", " on screen", " circle", " underline", " highlight", " annotat", " arrow"]) {
+            out.append("You can write and draw over the user's screen: call mark_screen.")
+        }
         if asksContent(request) {
             out.append(
                 "Before answering what something says or contains (a meeting, an email, a page), make sure you saw all of it: if it goes past the bottom edge, call center on its last visible line, and again until you see its end. Bring what you need to the middle of the screen with center rather than working at an edge."
