@@ -1,5 +1,5 @@
 // The desktop as X11 tells it: displays, windows, programs.
-#include "x.h"
+#include "gnome.h"
 
 #include <X11/Xresource.h>
 #include <X11/extensions/XRes.h>
@@ -223,6 +223,9 @@ std::vector<Shown> shown(Display *d, Window root, bool minimized) {
 
 using namespace x;
 
+/// Hover's own windows answer to X11 too: before the extension is on, it has something to ask.
+static bool alone(uint32_t id) { return !gnome::answers() && own(id); }
+
 bool hv_desktop(void) { return ask().d != nullptr; }
 
 int32_t hv_session() {
@@ -244,6 +247,17 @@ int32_t hv_session() {
   return guest ? HV_SESSION_WAYLAND : HV_SESSION_X11;
 }
 int32_t hv_screens(hv_screen *out, int32_t most) {
+  if (gnome::on()) {
+    int32_t n = 0;
+    for (auto &d : gnome::displays()) {
+      if (n == most) break;
+      uint32_t id = 5381;
+      for (char c : d.connector) id = id * 33 + (unsigned char)c;
+      out[n++] = {id, d.all.x, d.all.y, d.all.w, d.all.h, d.work.x, d.work.y, d.work.w, d.work.h, d.main};
+    }
+    // Before its extension answers, Xwayland's own.
+    if (n) return n;
+  }
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d) return 0;
@@ -286,6 +300,7 @@ int32_t hv_screens(hv_screen *out, int32_t most) {
 }
 
 double hv_scale(void) {
+  if (gnome::on()) return std::max(1.0, gnome::unit());
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d) return 1;
@@ -301,6 +316,12 @@ double hv_scale(void) {
 }
 
 int32_t hv_windows(hv_window *out, int32_t most, bool minimized) {
+  if (gnome::on()) {
+    auto all = gnome::windows(minimized);
+    int32_t n = std::min(most, (int32_t)all.size());
+    std::copy_n(all.begin(), n, out);
+    return n;
+  }
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d) return 0;
@@ -312,6 +333,7 @@ int32_t hv_windows(hv_window *out, int32_t most, bool minimized) {
 }
 
 bool hv_window_get(uint32_t id, hv_window *out) {
+  if (gnome::on() && !alone(id)) return gnome::window(id, out);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d || !id) return false;
@@ -324,6 +346,7 @@ bool hv_window_get(uint32_t id, hv_window *out) {
 }
 
 int32_t hv_window_title(uint32_t id, char *out, int32_t room) {
+  if (gnome::on()) return give(gnome::title(id), out, room);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d || !id) return 0;
@@ -332,6 +355,7 @@ int32_t hv_window_title(uint32_t id, char *out, int32_t room) {
   return give(s, out, room);
 }
 int32_t hv_window_class(uint32_t id, char *out, int32_t room) {
+  if (gnome::on()) return give(gnome::named(id), out, room);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d || !id) return 0;
@@ -343,6 +367,7 @@ int32_t hv_window_class(uint32_t id, char *out, int32_t room) {
 }
 
 uint32_t hv_window_front(void) {
+  if (gnome::on()) return gnome::front();
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d) return 0;
@@ -371,6 +396,7 @@ static void tell(Display *d, Window root, Window w, const char *what, long a, lo
 }
 
 void hv_window_activate(uint32_t id) {
+  if (gnome::on() && !alone(id)) return gnome::activate(id);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d) return;
@@ -394,6 +420,7 @@ void hv_window_activate(uint32_t id) {
   }
 }
 void hv_window_minimize(uint32_t id) {
+  if (gnome::on()) return gnome::minimize(id);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d) return;
@@ -401,6 +428,7 @@ void hv_window_minimize(uint32_t id) {
   XFlush(l.d);
 }
 void hv_window_place(uint32_t id, int32_t x, int32_t y, int32_t w, int32_t h, bool move, bool size) {
+  if (gnome::on()) return gnome::place(id, {x, y, w, h}, move, size);
   auto &l = ask();
   std::lock_guard g(l.lock);
   XWindowAttributes a;

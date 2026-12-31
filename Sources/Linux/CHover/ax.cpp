@@ -16,7 +16,7 @@
 #include <thread>
 #include <vector>
 
-#include "linux.h"
+#include "gnome.h"
 
 struct HVElement {
   std::atomic<int> refs{1};
@@ -231,7 +231,7 @@ int pid_of(const std::string &name) {
   return (int)pid;
 }
 /// GTK 4 only knows places inside its window.
-bool local_places(const std::string &name) {
+bool gtk4(const std::string &name) {
   static std::mutex m;
   static std::map<std::string, bool> known;
   {
@@ -248,9 +248,29 @@ bool local_places(const std::string &name) {
   return known[name] = is;
 }
 
+/// No program of Wayland knows where its window is.
+bool wayland(const std::string &name) {
+  if (!gnome::on()) return false;
+  int pid = pid_of(name);
+  bool any = false, x11 = false;
+  for (auto &w : gnome::windows(true))
+    if (w.pid == pid) (w.native ? any : x11) = true;
+  return any || !x11;
+}
+bool local_places(const std::string &name) { return wayland(name) || gtk4(name); }
+
 struct Box {
   double x = 0, y = 0, w = 0, h = 0;
 };
+/// From the places inside a window to those of the desktop.
+struct Inside {
+  double x, y, k;
+};
+Inside inside(const std::string &name, const hv_window &w) {
+  if (!wayland(name)) return {(double)w.x, (double)w.y, 1};
+  // GTK 4 counts from its frame, the others from the shadow they draw.
+  return gtk4(name) ? Inside{(double)w.x, (double)w.y, gnome::unit()} : Inside{(double)w.inner_x, (double)w.inner_y, gnome::unit()};
+}
 Question extents(const std::string &bus) { return {C, "GetExtents", g_variant_new("(u)", local_places(bus) ? 1u : 0u)}; }
 Box box(const Answer &a) {
   if (!a || !g_variant_is_of_type(a.v, G_VARIANT_TYPE("((iiii))"))) return {};
@@ -276,6 +296,11 @@ std::string title(uint32_t id) {
 int fit(const hv_window &w, const std::string &named, const Box &at, bool placed) {
   int s = 0;
   if (!named.empty() && title(w.id) == named) s += 4;
+  if (!placed && at.w > 0) {
+    // A menu has no name: its size tells it from the window it belongs to.
+    double k = w.native ? gnome::unit() : 1, room = 64 * k;
+    if (std::abs(at.w * k - w.width) < room && std::abs(at.h * k - w.height) < room) s += 1;
+  }
   if (placed && at.w > 0) {
     double off = std::abs(at.x - w.x) + std::abs(at.y - w.y) + std::abs(at.w - w.width) + std::abs(at.h - w.height);
     // With or without its frame and its shadow.
@@ -297,19 +322,16 @@ bool window_of(int pid, const std::string &named, const Box &at, bool placed, hv
   return best > 0;
 }
 /// The frame around an element, then the place of its window.
-bool origin(HVElement *e, double *x, double *y) {
+bool origin(HVElement *e, Inside *out) {
   std::string path = e->path;
   for (int i = 0; i < 64; i++) {
     auto a = ask(e->bus, path, {{A, "GetRole"}, property(A, "Parent"), property(A, "Name"), extents(e->bus)});
     if (!a[0] || !a[1]) return false;
     guint32 role = 0;
     g_variant_get(a[0].v, "(u)", &role);
-    if (top_role(role)) {
-      hv_window w;
-      if (!window_of(pid_of(e->bus), said(a[2]), {}, false, &w)) return false;
-      *x = w.x, *y = w.y;
-      return true;
-    }
+    hv_window w;
+    // A dialog inside a page is no window: its page is in one.
+    if (top_role(role) && window_of(pid_of(e->bus), said(a[2]), box(a[3]), false, &w)) return *out = inside(e->bus, w), true;
     GVariant *in = nullptr;
     g_variant_get(a[1].v, "(v)", &in);
     const char *b, *p;
@@ -503,7 +525,8 @@ HVStatus hv_ax_at(double x, double y, HVElement **out) {
     auto status = hv_ax_window(w.id, &at);
     if (status != HV_OK) return status;
     bool local = local_places(at->bus);
-    double px = x - (local ? w.x : 0), py = y - (local ? w.y : 0);
+    auto in = local ? inside(at->bus, w) : Inside{0, 0, 1};
+    double px = (x - in.x) / in.k, py = (y - in.y) / in.k;
     for (int i = 0; i < 60; i++) {
       auto a = ask(at, C, "GetAccessibleAtPoint", g_variant_new("(iiu)", (int)px, (int)py, local ? 1u : 0u));
       HVElement *next = nullptr;
@@ -626,18 +649,20 @@ HVStatus hv_ax_info(HVElement *e, HVInfo *out) {
   bool local = local_places(e->bus);
   out->type = type_of(role, s);
   out->pid = pid_of(e->bus);
+  bool top = false;
   if (top_role(role)) {
     hv_window w;
     // One inside a page is no window.
     if (!more.count("tag") && window_of(out->pid, name, at, !local, &w)) {
-      out->hwnd = w.id;
+      out->hwnd = w.id, top = true;
       at = {(double)w.x, (double)w.y, (double)w.width, (double)w.height};
     } else {
       out->type = 50026;
     }
-  } else if (local && at.w > 0) {
-    double x, y;
-    if (origin(e, &x, &y)) at.x += x, at.y += y;
+  }
+  if (!top && local && at.w > 0) {
+    Inside in;
+    if (origin(e, &in)) at = {at.x * in.k + in.x, at.y * in.k + in.y, at.w * in.k, at.h * in.k};
     else at = {};
   }
   out->x = at.x, out->y = at.y, out->width = at.w, out->height = at.h;

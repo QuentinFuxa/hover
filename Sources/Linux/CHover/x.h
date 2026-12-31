@@ -46,6 +46,13 @@ std::vector<Shown> shown(Display *d, Window root, bool minimized);
 std::vector<Box> own_boxes();
 void own_drawn(Window w, Box box);
 bool own(Window w);
+bool own_through(Window w);
+/// It is above every other window, not one among them.
+bool own_floats(Window w);
+/// One of them takes the clicks there.
+bool own_at(int x, int y);
+/// Tells the main loop of something that comes from elsewhere.
+void push(const hv_event &e);
 
 int32_t give(const std::string &s, char *out, int32_t room);
 }  // namespace x
