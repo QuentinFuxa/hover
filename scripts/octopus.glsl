@@ -9,6 +9,9 @@ uniform vec3 headAt, skyA, skyB;
 uniform vec3 flat_;        // how wide, high and deep the head is, 1 when nothing pushes it
 uniform vec3 arm[42];       // six arms, right then left, front to back: seven points each, three curves that follow on
 uniform vec4 key;           // how far each key is pressed
+#ifdef ARROW
+uniform float turn;         // where the light is on its slow round, in radians
+#endif
 out vec4 o;
 
 const float SQUASH = .555, FAR = 9., LIFT = 1.05, IOR = 1.32, ROUGH = .07, REACH = 1.62;
@@ -51,6 +54,20 @@ float half_(vec3 p, float body, int first) {
   for (int i = 0; i < 3; i++) d = smin(d, limb(p, first + i), i == 0 ? max(k, mix(.16, 1., smoothstep(-1.55, -1., p.y))) : k);
   return d;
 }
+#ifdef ARROW
+// Hover's pointer, a cushion of the same gel: its tip, one wing, the curve between the wings, the other wing.
+const vec2 EDGE[12] = vec2[12](vec2(-.6, .68), vec2(.6, .14),
+  vec2(.445, .11), vec2(.3429, .0792), vec2(.2529, .0403), vec2(.1751, -.0068), vec2(.1095, -.0619), vec2(.0561, -.1252), vec2(.0148, -.1966), vec2(-.0143, -.276), vec2(-.0311, -.3634),
+  vec2(-.12, -.62));
+float map(vec3 p) {
+  float d = 1e9, s = 1.;
+  for (int i = 0, j = 11; i < 12; j = i, i++) {
+    vec2 e = EDGE[j] - EDGE[i], w = p.xy - EDGE[i], b = w - e * clamp(dot(w, e) / dot(e, e), 0., 1.); d = min(d, dot(b, b));
+    bvec3 c = bvec3(p.y >= EDGE[i].y, p.y < EDGE[j].y, e.x * w.y > e.y * w.x); if (all(c) || all(not(c))) s = -s;
+  }
+  return (length(vec2(max(s * sqrt(d) + .18, 0.), p.z)) - .38) * .8;
+}
+#else
 float map(vec3 p) {
   p.z /= SQUASH;
   float body = smin((length((p - headAt) / flat_) - 1.) * min(flat_.x, flat_.y), egg(p - vec3(0, -.76, 0) - headAt * .5, vec3(.6, .4, .6)), .34), d = 9.;
@@ -58,6 +75,7 @@ float map(vec3 p) {
   if (p.x < .4) d = min(d, half_(p, body, 3));
   return d * SQUASH;
 }
+#endif
 vec3 normal(vec3 p) { vec2 e = vec2(.0015, -.0015); return normalize(e.xyy * map(p + e.xyy) + e.yyx * map(p + e.yyx) + e.yxy * map(p + e.yxy) + e.xxx * map(p + e.xxx)); }
 
 // The keys and the headphones, all on the circle of the orb. `kind`: 1 to 4 a key, 5 the band, 6 a cup.
@@ -108,6 +126,19 @@ float noise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); vec2 e = vec2(1, 0);
   return mix(mix(mix(hash(i), hash(i + e.xyy), f.x), mix(hash(i + e.yxy), hash(i + e.xxy), f.x), f.y), mix(mix(hash(i + e.yyx), hash(i + e.xyx), f.x), mix(hash(i + e.yxx), hash(i + e.xxx), f.x), f.y), f.z);
 }
+#ifdef ARROW
+// The colours of the octopus from its head to its arms, without its ink: at this size it would look like dirt.
+float along(vec3 p) { return p.y - .3 * p.x + .16 * sin(turn + 1.6 * p.x); }
+vec3 sigma(vec3 p) {
+  float y = along(p); vec3 s = mix(vec3(.62, 1.95, .07), vec3(.34, 2.05, .12), smoothstep(-.6, .8, y));
+  return 1.6 * mix(s, vec3(2.3, 1.02, .05), .9 * smoothstep(-.15, -1.2, y));
+}
+vec3 glow(vec3 p) { return .58 * mix(vec3(.12, .1, .85), vec3(.62, .1, .75), smoothstep(-.9, .8, along(p))); }
+float haze(vec3 p) { return .8; }
+vec3 hazeColor(vec3 p) { return mix(vec3(.2, .06, .98), vec3(.62, .12, .9), smoothstep(-.8, .8, along(p))); }
+const vec2 SKIN = vec2(3.2, .065);
+#else
+const vec2 SKIN = vec2(2.1, .045);
 // Ink thinned in the gel.
 float ink(vec3 p) { vec3 q = (p * vec3(.8, 1.05, .8) + vec3(3.1, 1.7, .4)) * 1.3; return smoothstep(.22, .78, noise(q * 1.2 + 2.6 * vec3(noise(q), noise(q + 5.2), noise(q + 9.7)))); }
 // A raised arm keeps the colours of one that hangs.
@@ -128,6 +159,7 @@ vec3 hazeColor(vec3 p) {
   c = mix(c, vec3(.15, .4, 1.02), smoothstep(.75, REACH, length(p + vec3(0, .75, 0))) * smoothstep(-.15, -1.15, p.y + .1 * length(p.xz)));
   return c * mix(mix(1.22, .74, ink(p)), 1.14, smoothstep(-.3, -.75, p.y));
 }
+#endif
 
 vec3 sky(vec3 d) {
   vec3 c = mix(mix(skyB, skyA, .5 + .5 * d.y) * .85 + .06, vec3(.1, .07, .2), smoothstep(.35, .95, d.z) * .85);
@@ -173,7 +205,7 @@ void main() {
         if (m < .0007 && t > .004) break;
         float s = clamp(min(m, e) * .85, .0025, .034), hz = haze(q);
         // A skin barely smoked: nothing from the front, slate blue along the edge.
-        float skin = 2.1 * (1. - smoothstep(.0135, .045, m));
+        float skin = SKIN.x * (1. - smoothstep(.0135, SKIN.y, m));
         em += tr * (glow(q) + hz * hazeColor(q) * lit + skin * vec3(.085, .105, .27)) * s;
         tr *= exp(-(sigma(q) + hz + skin) * s); t += s;
       }
