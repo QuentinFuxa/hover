@@ -1,0 +1,5 @@
+numpy
+scipy
+pillow
+moderngl
+pyoidn==2.5.1.0

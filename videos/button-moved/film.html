@@ -1,0 +1,75 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:J;src:url(../fonts/PlusJakartaSans.ttf);font-weight:200 800}@font-face{font-family:F;src:url(../fonts/FiraCode.ttf);font-weight:300 700}
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#0F0E12;font-family:J;color:#F6F4F1;position:relative;-webkit-font-smoothing:antialiased}
+.a{position:absolute}.h{font-weight:600;letter-spacing:-.035em;line-height:1.06;white-space:pre}.n{font-weight:400;font-size:42px;line-height:1.38;letter-spacing:-.01em;color:#A9A7B1;white-space:pre}
+.m{font-family:F;font-weight:400;font-size:29px;letter-spacing:.03em;color:#8E8B98;white-space:pre}
+.w{background:#17161B;border:2px solid #302E38;border-radius:10px;overflow:hidden}.bar{position:absolute;left:0;right:0;top:0;height:60px;border-bottom:2px solid #26242D;line-height:58px;padding-left:28px;color:#8E8B98;font-weight:500;font-size:22px}
+.b{position:absolute;border-radius:8px;font-weight:600;font-size:40px;display:flex;align-items:center;justify-content:center;letter-spacing:-.02em}
+.save{background:#F1EEE9;color:#0F0E12}.del{background:#E5484D;color:#fff}.line{position:absolute;height:12px;border-radius:2px;background:#2B2932}.quiet{background:#17161B;border:2px solid #4A4754;color:#F6F4F1}
+.note{position:absolute;background:#211F28;border-radius:8px;color:#C9C6D3;font-weight:500;font-size:28px;display:flex;align-items:center;padding-left:28px}
+.iris{color:#B48CF5}.red{color:#FF7A7E}
+</style><body><div id=stage></div><img class=a id=oct><svg class=a id=fx width=1920 height=1080 style="left:0;top:0"></svg><img class=a id=cur src=cur.png>
+<script>
+const $=(s,p=document)=>p.querySelector(s),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),sm=x=>(x=cl(x),x*x*(3-2*x)),ez=x=>(x=cl(x),x*x*x*(x*(6*x-15)+10)),mix=(a,b,t)=>a+(b-a)*t,out=x=>1-Math.pow(1-cl(x),4);
+const stage=$('#stage'),things=[],fx=[];let D;
+function el(cls,css,html='',p=stage){const e=document.createElement('div');e.className='a '+cls;e.style.cssText+=css;e.innerHTML=html;p.append(e);return e}
+// one way in, one way out, for everything: a short rise, a plain fade
+function show(e,t0,t1,y=16){const how=e.style.display;things.push(t=>{const on=t>=t0&&t<t1+.2;e.style.display=on?how:'none';if(!on)return;e.style.opacity=(t0<0?1:sm((t-t0)/.22))*(1-sm((t-t1)/.18));e.style.transform=`translateY(${t0<0?0:y*(1-out((t-t0)/.5))}px)`});return e}
+// lines come one after the other
+function words(cls,css,text,t0,t1){text.split('\n').forEach((s,i)=>{const o=el(cls,css,s);o.style.marginTop=`${i*(cls=='h'?1.06:1.38)}em`;show(o,t0<0?t0:t0+.07*i,t1)})}
+const bar=t=>`<div class=bar>${t}</div>`;
+function page(css,h=760){const e=el('w',`left:980px;top:160px;width:820px;height:${h}px;`+css,bar('Holiday photos')+`<div class=note style="left:58px;right:58px;top:92px;height:92px">A new version is ready</div><div class=g><div class=line style="left:58px;top:220px;width:560px"></div><div class=line style="left:58px;top:260px;width:640px"></div><div class=line style="left:58px;top:300px;width:380px"></div><div class="b save" style="left:58px;top:360px;width:420px;height:104px">Save</div><div class="b del" style="left:58px;top:484px;width:420px;height:104px">Delete</div></div>`);
+ e.shift=k=>{$('.g',e).style.cssText=`position:absolute;inset:0;transform:translateY(${-124*k}px)`;$('.note',e).style.opacity=1-sm(k*1.4)};e.shift(0);return e}
+// where Holo aims: four corners
+const corners=(x,y,w,h,r)=>`M${x} ${y+r}V${y}H${x+r}M${x+w-r} ${y}H${x+w}V${y+r}M${x+w} ${y+h-r}V${y+h}H${x+w-r}M${x+r} ${y+h}H${x}V${y+h-r}`;
+const aim=(x,y,w,h,o,c='#fff',sw=4,r=22)=>o<=0?'':`<path d="${corners(x-w/2,y-h/2,w,h,r)}" fill=none stroke="${c}" stroke-width=${sw} opacity=${o} />`;
+/* 1 the hook */
+const T='left:120px;top:150px;font-size:148px';
+words('h',T,'The button\njust moved.',-1,1.3);words('h',T,'You aim\nat Save.',1.95,2.9);words('h',T,'The page\nmoves.',3.05,4.4);
+const p1=show(page(''),-1,4.45);things.push(t=>p1.shift(t<2.5?1-ez((t-1.4)/.45):ez((t-3.0)/.16)));
+/* 2 the picture and the screen */
+const T2='left:120px;top:120px;font-size:72px';
+words('h',T2,'Holo picks a button on a screenshot.',4.7,8.05);words('h','left:120px;top:206px;font-size:72px;color:#7B7886','The screen does not wait.',6.3,8.05);
+for(const[i,x,lab,t0]of[[0,120,'What Holo saw',5.05],[1,990,'What is there now',5.05]]){const h=el('',`left:${x}px;top:372px;width:810px;height:640px`,`<div class=m>${lab}</div>`);const p=page('left:0;top:54px;width:810px;',540);h.append(p);show(h,t0+i*.12,8.05);if(i)things.push(t=>p.shift(ez((t-6.45)/.16)));fx.push(t=>aim(x+268,372+54+412,468,152,sm((t-5.5)/.2)*(1-sm((t-8.05)/.15)),i&&t>6.5?'#FF7A7E':'#fff'))}
+/* 3 four checks */
+words('h','left:120px;top:150px;font-size:104px','Before every click,\n4 checks.',8.25,10.55);
+['Is it the right button?','What does it say?','Is it still there?','Same button on arrival?'].forEach((s,i)=>show(el('',`left:120px;top:${470+i*104}px;width:800px;height:104px;border-top:2px solid #302E38;display:flex;align-items:center;gap:40px;font-weight:500;font-size:44px;letter-spacing:-.02em`,`<span class=m style="font-size:30px;width:36px;color:#B48CF5">${i+1}</span>${s}`),8.7+i*.4,10.55));
+/* the head of each check */
+const prog=el('','left:120px;top:160px;display:flex;gap:10px','<i></i>'.repeat(4));[...prog.children].forEach(e=>{e.style.cssText='width:88px;height:4px;background:#302E38;display:block';e.innerHTML='<u style="display:block;height:100%;background:#B48CF5"></u>'});show(prog,10.95,30.6,0);
+const span=[[11,15.95],[16.2,22.0],[22.3,27.1],[27.35,28.7]];things.push(t=>[...prog.children].forEach((e,i)=>e.firstChild.style.width=100*cl((t-span[i][0])/(span[i][1]-span[i][0]))+'%'));
+const head=(s,a,b)=>words('h','left:120px;top:208px;font-size:96px',s,a,b),note=(s,a,b)=>words('n','left:120px;top:456px;',s,a,b);
+const fact=(k,v,y,a,b,c='')=>show(el('',`left:120px;top:${y}px;width:640px;height:84px;border-top:2px solid #302E38;display:flex;align-items:center;`,`<span class=m style="width:${k.length>13?340:280}px">${k}</span><span style="font-weight:600;font-size:38px" class="${c}">${v}</span>`),a,b,0);
+/* 4 the right button */
+head('Is it the\nright button?',11.0,15.9);note('Hover asks the app what is\nat that spot.',11.6,13.25);note('Only one 12 nearby:\nthe click goes there.',13.5,15.9);
+fact('Holo wants','12',760,12.1,15.9);fact('The app says','11',844,12.5,13.62,'red');fact('The app says','12',844,13.82,15.9,'iris');
+const cal=el('w','left:980px;top:160px;width:820px;height:760px',bar('January'));{let h='';'MTWTFSS'.split('').forEach((d,i)=>h+=`<div class="a m" style="left:${46+i*104}px;width:104px;top:96px;text-align:center;font-size:22px">${d}</div>`);for(let d=1;d<=31;d++){const c=(d+3)%7,r=Math.floor((d+3)/7);h+=`<div class=a id=d${d} style="left:${46+c*104+10}px;top:${r*104+152}px;width:84px;height:84px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:36px">${d}</div>`}cal.insertAdjacentHTML('beforeend',h)}show(cal,11.0,15.9);
+const cy=160+2+2*104+152+42;things.push(t=>{const b=$('#d12'),q=sm((t-14.65)/.08);b.style.background=q>0?`rgba(180,140,245,${q})`:'';b.style.color=q>.5?'#0F0E12':''});
+fx.push(t=>{const k=ez((t-13.62)/.25);return aim(mix(1082,1186,k)-2,cy,100,100,sm((t-11.95)/.15)*(1-sm((t-15.9)/.15)),t>12.5&&t<13.62?'#FF7A7E':'#fff',4,20)});
+/* 5 its words */
+head('What does\nit say?',16.25,21.95);note('Hover reads the button, on your\ncomputer. Plain words go.',16.8,18.95);note('Words that send, delete or buy:\nit asks you first.',19.5,21.95);
+const c1=el('w','left:980px;top:160px;width:820px;height:360px',bar('Results')+`<div class=line style="left:58px;top:98px;width:600px"></div><div class=line style="left:58px;top:138px;width:480px"></div><div class=line style="left:58px;top:178px;width:560px"></div><div class="b quiet" style="left:58px;top:232px;width:300px;height:92px;font-size:36px">Next page</div>`);
+const c2=el('w','left:980px;top:560px;width:820px;height:360px',bar('To Camille')+`<div class=line style="left:58px;top:98px;width:560px"></div><div class=line style="left:58px;top:138px;width:600px"></div><div class=line style="left:58px;top:178px;width:380px"></div><div class="b save" style="left:58px;top:232px;width:300px;height:92px;font-size:36px">Send</div>`);show(c1,16.25,21.95);show(c2,16.37,21.95);
+fx.push(t=>{let s='';for(const[a,b,y,w]of[[17.0,18.9,440,186],[19.25,20.2,840,92]]){const o=sm((t-a)/.15)*(1-sm((t-b)/.15));s+=aim(1190,y,340,132,o,'#fff');const g=ez((t-a-.25)/.3);if(o>0&&g>0)s+=`<rect x=${1190-w/2} y=${y+30} width=${w*g} height=4 fill=#B48CF5 opacity=${o} />`}return s});
+show(el('','left:1392px;top:414px;font-weight:500;font-size:32px','<span class=iris>Plain words</span>'),17.6,18.9,0);
+const ask=el('','left:980px;top:560px;width:820px;height:360px;background:#17161B;border:2px solid #B48CF5;border-radius:10px;',`<div class=a style="left:232px;top:64px;font-weight:600;font-size:46px;line-height:1.2;letter-spacing:-.025em">Send this email<br>to Camille?</div><div class="b save" style="left:232px;top:212px;width:150px;height:76px;font-size:32px">Yes</div><div class="b quiet" style="left:398px;top:212px;width:150px;height:76px;font-size:32px">No</div>`);show(ask,20.3,21.95,0);
+/* 6 still there */
+head('Is it still\nthere?',22.35,27.05);note('Before the arrow goes, one\nmore look at that spot.',22.8,24.0);note('It changed. No click:\nHolo looks again.',24.4,27.05);
+const p6=show(page(''),22.3,30.6);things.push(t=>{p6.shift(ez((t-23.7)/.16));const b=$('.save',p6),q=t-28.62;b.textContent=q>.12?'Saved':'Save';b.style.background=q>.02?'#B48CF5':''});
+const crop=(y,lab,cls,txt,a,c)=>show(el('',`left:120px;top:${y}px;display:flex;align-items:center;`,`<div class="b ${cls}" style="position:static;width:236px;height:88px;border-radius:8px;font-size:36px">${txt}</div><span class=m style="margin-left:32px;${c}">${lab}</span>`),a,27.05,0);
+crop(720,'in the screenshot','save','Save',23.15,'');crop(824,'on the screen','del','Delete',24.0,'color:#FF7A7E');
+fx.push(t=>{let s=aim(1248,574,468,152,sm((t-22.75)/.15)*(1-sm((t-25.1)/.15)),t>23.8?'#FF7A7E':'#fff')+aim(1248,450,468,152,sm((t-25.6)/.15)*(1-sm((t-28.7)/.15)),'#fff');const d=t-25.15;if(d>0&&d<.8)s+=aim(1390,540,868,808,sm(d/.1)*(1-sm((d-.5)/.25)),'#fff',5,60);return s});
+/* 7 on arrival */
+head('Same button\non arrival?',27.35,30.6);note('Asked once more,\nright before the press.',27.6,30.6);fact('Under the arrow','Save',760,27.8,30.6,'iris');
+/* a press */
+const PRESS=[[14.65,1200,568],[18.32,1284,478],[28.62,1335,466]];
+/* 8 the end, as in the first film */
+words('h','left:898px;top:281px;font-size:115px;letter-spacing:-.03em','Hover',31.45,99);
+for(const[s,y,t0,c,w]of[['Open source, by H Company.',449,31.75,'#B7B7B7',400],['For Mac, Windows and Linux.',507,31.87,'#B7B7B7',400],['github.com/hcompai/hover',611,32.1,'#fff',500]])show(el('',`left:903px;top:${y}px;font-size:44px;font-weight:${w};color:${c};white-space:pre;line-height:55px`,s),t0,99);
+show(el('','left:903px;top:740px',`<svg width=78 height=45 viewBox="0 0 1035 600" fill=#fff><circle cx=300 cy=300 r=300 /><rect x=838 y=195 width=54 height=220 /><rect x=838 y=282 width=197 height=45 /><rect x=981 y=195 width=54 height=220 /></svg>`),32.4,99);
+const dir=new URLSearchParams(location.search).get('d'),SEEN=[[-1,4.45],[13.8,15.85],[17.35,18.85],[25.8,30.5]];
+window.ready=(async()=>{D=JSON.parse(PTR);await document.fonts.load('700 20px J');await document.fonts.load('400 20px F');await document.fonts.ready;await $('#cur').decode()})();
+window.go=async(f,at)=>{const t=f/30;for(const g of things)g(t);$('#fx').innerHTML=fx.map(g=>g(t)).join('');
+ const[x,y]=D.ptr[Math.min(f,D.n-1)],c=$('#cur'),w=132,S=w/480;let pr=1,o=0;for(const[a]of PRESS)pr-=.16*Math.sin(Math.PI*cl((t-a+.05)/.2));for(const[a,b]of SEEN)o=Math.max(o,sm((t-a)/.18)*(1-sm((t-b)/.18)));
+ c.style.cssText=`left:${x-TIP[0]*S}px;top:${y-TIP[1]*S}px;width:${w}px;transform-origin:${TIP[0]*S}px ${TIP[1]*S}px;transform:scale(${pr});opacity:${o}`;
+ const q=$('#oct');if(at){q.src=`${dir}/${String(f).padStart(4,'0')}.png`;await q.decode();const[a,b,k]=at;q.style.cssText=`left:${a/k}px;top:${b/k}px;width:${q.naturalWidth/k}px;opacity:${t>20&&t<22.5?sm((t-20.3)/.22)*(1-sm((t-21.95)/.18)):1}`}else q.style.display='none'}
+</script>
