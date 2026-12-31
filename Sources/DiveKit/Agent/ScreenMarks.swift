@@ -146,7 +146,9 @@ public struct ScreenMark: Equatable, Sendable {
             }
         }
         for i in next.indices {
-            guard beside.contains(where: { next[i].mark.isCalled(Self.name($0.text)) }) || checked.contains(where: { next[i].mark.isCalled($0) }) else { continue }
+            guard beside.contains(where: { next[i].mark.isCalled(Self.name($0.text)) }) || checked.contains(where: { next[i].mark.isCalled($0) }) else {
+                continue
+            }
             next[i].mark.done = true
         }
         checked = checked.filter { name in !next.contains { $0.mark.isCalled(name) } }
