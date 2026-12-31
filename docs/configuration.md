@@ -45,6 +45,7 @@ to reset a preference. See [Preferences.swift](../Sources/DiveKit/Preferences.sw
 | `accessibility -bool NO` | on | Allow corrections to a unique, nearby control with the requested label |
 | `chromePages role\|enhanced\|off` | `role` | How Chrome is asked to show its pages to Accessibility: its basic mode, or screen reader mode (slower, can upset window managers) if fields in pages are not found |
 | `hybridControls -bool NO` | on | Bind foreground clicks to native controls and validate them again before dispatch |
+| `namedClicks -bool NO` | on | When you name several controls ("File, Export to PDF"), Holo gives them in one reply: Hover waits for each and clicks it by its exact name through Accessibility, only if there is just one. What may send, delete or change something, and boxes, are always seen first |
 | `reuseTabs -bool NO` | on | Go to a tab that is already open for an address instead of opening it again |
 | `orderedArguments -bool NO` | on | Send tool arguments in a fixed order. Off: a random order at each launch, with which some arguments cannot be given |
 | `taskEvidence -bool NO` | on | Disable task reminders, enhanced tool guidance and local foreground edit and outcome checks |

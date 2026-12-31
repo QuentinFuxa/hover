@@ -80,6 +80,9 @@ public enum Preferences {
     /// Bind foreground clicks to native controls and validate them again before dispatch
     public static var hybridControls: Bool { store.object(forKey: "hybridControls") as? Bool ?? true }
 
+    /// Holo may name a control that its last action is about to bring up, and Hover clicks it when it is there
+    public static var namedClicks: Bool { store.object(forKey: "namedClicks") as? Bool ?? true }
+
     /// Task reminders, enhanced tool guidance and local foreground edit and outcome checks
     public static var taskEvidence: Bool { store.object(forKey: "taskEvidence") as? Bool ?? true }
 

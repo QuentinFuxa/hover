@@ -233,8 +233,8 @@ public enum AXTarget {
             guard let r = read(node) else { continue }
             if r.isSecure { continue }
             // Off this area: a container whose frame is known and far away is not walked.
-            let far = r.frame.width > 0 && r.frame.height > 0 && !r.frame.insetBy(dx: -radius, dy: -radius).contains(near)
-            if inWindow == nil && far && r.role != "AXWindow" { continue }
+            let far = inWindow == nil && r.frame.width > 0 && r.frame.height > 0 && !r.frame.insetBy(dx: -radius, dy: -radius).contains(near)
+            if far && r.role != "AXWindow" { continue }
             if r.actionable, !r.name.isEmpty || r.isText, r.frame.width > 1, r.frame.height > 1 { found.append(r) }
             if let children: [AXUIElement] = attribute(node, kAXChildrenAttribute) { stack.append(contentsOf: children.reversed()) }
         }
