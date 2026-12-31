@@ -54,6 +54,10 @@ MimeType=x-scheme-handler/hover;
 StartupWMClass=Hover
 SingleMainWindow=true
 D
+# What GNOME needs on Wayland. Each user turns it on, when Hover asks.
+extension=$share/gnome-shell/extensions/hover@hcompany.ai
+mkdir -p "$extension"
+install -m 644 Sources/Linux/Gnome/* "$extension/"
 find "$work/deb" -type d -exec chmod 755 {} +
 find "$app" -type f ! -name Hover ! -name HoverSandbox -exec chmod 644 {} +
 

@@ -56,7 +56,7 @@ The preview does not update itself: download the next version by hand. [What dif
 
 ### On Linux
 
-Hover runs on **Ubuntu 24.04, Debian 13 or later**, in an **X11 session**. Wayland is not supported: choose a session named “Xorg” or “X11” on the login screen.
+Hover runs on **Ubuntu 24.04, Debian 13 or later**: on **GNOME**, the desktop of Ubuntu, or on any other in an **X11 session**. On GNOME with Wayland, Hover asks once to turn on the extension it comes with.
 
 1. **Download the package:** [Intel or AMD](https://github.com/hcompai/hover/releases/latest/download/Hover-x64.deb), which is most PCs, or [ARM](https://github.com/hcompai/hover/releases/latest/download/Hover-arm64.deb).
 2. **Install it.** In a terminal, from the folder it is in: `sudo apt install ./Hover-x64.deb`, or `./Hover-arm64.deb`. Then open Hover from the applications.

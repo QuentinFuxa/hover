@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -14,6 +15,8 @@ STEPS = [
     ("write", {"element": "the big field", "x": 500, "y": 750, "text": "déjà vu", "mode": "replace"}),
     ("answer", {"content": "Clicked and written."}),
 ]
+# Another test brings its own.
+STEPS = json.loads(os.environ["STEPS"]) if "STEPS" in os.environ else STEPS
 calls = {"agent": 0}
 REPLIES = {
     # The confirmation of a click that deletes: refused, unless hover-run got --yes.

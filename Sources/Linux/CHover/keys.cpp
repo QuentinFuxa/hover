@@ -1,5 +1,5 @@
 // The keyboard and the mouse: what Hover sends, what the user does, and what each key writes.
-#include "x.h"
+#include "gnome.h"
 
 #include <X11/XKBlib.h>
 #include <X11/Xlib-xcb.h>
@@ -61,6 +61,7 @@ bool can_send(Display *d) {
 }  // namespace
 
 bool hv_send_key(int32_t code, bool down, int64_t tag) {
+  if (gnome::on()) return code > 0 && code <= 247 && !hv_locked() && gnome::key(code, down);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d || code <= 0 || code > 247 || !can_send(l.d) || hv_locked()) return false;
@@ -70,6 +71,7 @@ bool hv_send_key(int32_t code, bool down, int64_t tag) {
   return true;
 }
 bool hv_send_button(int32_t button, bool down, int64_t tag) {
+  if (gnome::on()) return !hv_locked() && gnome::button(button, down);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d || !can_send(l.d) || hv_locked()) return false;
@@ -79,6 +81,7 @@ bool hv_send_button(int32_t button, bool down, int64_t tag) {
   return true;
 }
 bool hv_send_move(int32_t x, int32_t y, int64_t tag) {
+  if (gnome::on()) return !hv_locked() && gnome::move(x, y);
   auto &l = ask();
   std::lock_guard g(l.lock);
   if (!l.d || !can_send(l.d) || hv_locked()) return false;
@@ -88,6 +91,7 @@ bool hv_send_move(int32_t x, int32_t y, int64_t tag) {
   return true;
 }
 bool hv_send_wheel(int32_t down, int32_t right, int64_t tag) {
+  if (gnome::on()) return !hv_locked() && gnome::wheel(down, right);
   bool ok = true;
   auto turn = [&](int button, int n) {
     for (int i = 0; i < n && ok; i++) ok = hv_send_button(button, true, tag) && hv_send_button(button, false, tag);
@@ -98,9 +102,20 @@ bool hv_send_wheel(int32_t down, int32_t right, int64_t tag) {
 }
 
 bool hv_send_letter(uint32_t scalar, int64_t tag) {
+  bool wayland = gnome::on();
+  if (wayland) {
+    char letter[8] = {};
+    g_unichar_to_utf8(scalar, letter);
+    if (hv_locked()) return false;
+    // Two in a row without a pause, and some programs keep one of them.
+    if (gnome::write(letter)) return usleep(20000), true;
+    // An X11 program reads the keyboard of Xwayland, which can lend it a key as below.
+    hv_window w;
+    if (!gnome::window(gnome::front(), &w) || w.native) return false;
+  }
   auto &l = ask();
   std::lock_guard g(l.lock);
-  if (!l.d || !can_send(l.d) || hv_locked()) return false;
+  if (!l.d || (!wayland && !can_send(l.d)) || hv_locked()) return false;
   int low, high, per;
   XDisplayKeycodes(l.d, &low, &high);
   KeySym *map = XGetKeyboardMapping(l.d, (KeyCode)low, high - low + 1, &per);
@@ -120,9 +135,13 @@ bool hv_send_letter(uint32_t scalar, int64_t tag) {
   XSync(l.d, False);
   // Each program reads the keyboard again when it hears of the change.
   usleep(12000);
-  note(XI_RawKeyPress, free, tag), note(XI_RawKeyRelease, free, tag);
-  XTestFakeKeyEvent(l.d, (unsigned)free, True, 0);
-  XTestFakeKeyEvent(l.d, (unsigned)free, False, 0);
+  if (wayland) {
+    gnome::key(free - 8, true), gnome::key(free - 8, false);
+  } else {
+    note(XI_RawKeyPress, free, tag), note(XI_RawKeyRelease, free, tag);
+    XTestFakeKeyEvent(l.d, (unsigned)free, True, 0);
+    XTestFakeKeyEvent(l.d, (unsigned)free, False, 0);
+  }
   XSync(l.d, False);
   usleep(25000);
   XChangeKeyboardMapping(l.d, free, (int)none.size(), none.data(), 1);
@@ -133,6 +152,7 @@ bool hv_send_letter(uint32_t scalar, int64_t tag) {
 // MARK: now
 
 void hv_pointer(int32_t *x, int32_t *y) {
+  if (gnome::answers()) return gnome::pointer(x, y, nullptr);
   auto &l = ask();
   std::lock_guard g(l.lock);
   *x = *y = 0;
@@ -142,6 +162,11 @@ void hv_pointer(int32_t *x, int32_t *y) {
   if (l.d) XQueryPointer(l.d, l.root, &r, &c, x, y, &wx, &wy, &m);
 }
 static unsigned mask() {
+  if (gnome::answers()) {
+    uint32_t held = 0;
+    gnome::pointer(nullptr, nullptr, &held);
+    return held;
+  }
   auto &l = ask();
   std::lock_guard g(l.lock);
   Window r, c;
@@ -165,6 +190,7 @@ struct hv_watch {
   hv_input_seen seen;
   void *context;
   int wake[2] = {-1, -1};
+  bool gnome = false;
   std::thread thread;
 };
 
@@ -260,6 +286,12 @@ static void watch(hv_watch *w, Display *d, int opcode) {
 }
 
 hv_watch *hv_watch_start(hv_input_seen seen, void *context) {
+  if (gnome::on()) {
+    gnome::watch(seen, context);
+    auto *w = new hv_watch{seen, context};
+    w->gnome = true;
+    return w;
+  }
   if (!ask().d) return nullptr;
   Display *d = XOpenDisplay(nullptr);
   int opcode, event, error, major = 2, minor = 2;
@@ -284,6 +316,7 @@ hv_watch *hv_watch_start(hv_input_seen seen, void *context) {
 }
 void hv_watch_stop(hv_watch *w) {
   if (!w) return;
+  if (w->gnome) return gnome::unwatch(), delete w;
   if (write(w->wake[1], "x", 1) < 0) {}
   w->thread.join();
   close(w->wake[0]), close(w->wake[1]);
@@ -326,6 +359,20 @@ hv_layout *hv_layout_open(const char *name) {
     xkb_rule_names names = {"evdev", "pc105", layout.c_str(), variant.c_str(), nullptr};
     xkb_keymap *map = xkb_keymap_new_from_names(context(), &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
     return map ? new hv_layout{map, 0} : nullptr;
+  }
+  if (gnome::on()) {
+    static std::mutex m;
+    static std::pair<std::string, xkb_keymap *> last;
+    std::lock_guard g(m);
+    auto now = gnome::layout();
+    if (now != last.first || !last.second) {
+      auto made = hv_layout_open(now.c_str());
+      if (!made) return nullptr;
+      if (last.second) xkb_keymap_unref(last.second);
+      last = {now, xkb_keymap_ref(made->map)};
+      hv_layout_close(made);
+    }
+    return new hv_layout{xkb_keymap_ref(last.second), 0};
   }
   auto &l = ask();
   std::lock_guard g(l.lock);

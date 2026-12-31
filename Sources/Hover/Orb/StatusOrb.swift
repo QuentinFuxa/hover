@@ -312,7 +312,12 @@ import DiveKit
         stopWatchingElsewhere()
         elsewhere = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard !event.isAgents else { return }
-            MainActor.assumeIsolated { self?.wentElsewhere = true }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // Once is enough: nothing is listened to any longer than it has to be.
+                self.stopWatchingElsewhere()
+                self.wentElsewhere = true
+            }
         }
     }
     private func stopWatchingElsewhere() {

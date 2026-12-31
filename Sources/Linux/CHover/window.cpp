@@ -1,5 +1,5 @@
 // Hover's own windows: what is drawn over everything, what takes clicks, and ordinary ones. All on the main thread.
-#include "x.h"
+#include "gnome.h"
 
 #include <X11/XKBlib.h>
 #include <X11/cursorfont.h>
@@ -8,6 +8,7 @@
 #include <X11/extensions/Xrandr.h>
 #include <X11/extensions/shape.h>
 #include <poll.h>
+#include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
@@ -29,6 +30,8 @@ struct Own {
   Colormap colors = 0;
   x::Box frame;
   bool shown = false, through = false, minimized = false;
+  /// On Wayland only: the window manager knows it, which alone gives the keyboard there.
+  bool managed = false;
   XIC words = nullptr;
   // What it shows: kept, to be shown again when it was covered without a compositor.
   Pixmap picture = 0;
@@ -38,7 +41,11 @@ struct Own {
 std::map<Window, Own> all;
 // Read by the thread that takes pictures.
 std::mutex seen_lock;
-std::map<Window, bool> ids;
+struct Mine {
+  bool floats, through = false, shown = false;
+  x::Box frame;
+};
+std::map<Window, Mine> ids;
 struct Drawn {
   Window w;
   x::Box box;
@@ -49,6 +56,10 @@ std::vector<Drawn> seen;
 XIM method;
 std::map<int, std::pair<int, int>> shortcuts;
 std::deque<hv_event> waiting;
+/// What comes from elsewhere than X11, and what wakes the main loop for it.
+std::mutex pushed_lock;
+std::deque<hv_event> pushed;
+int pushed_bell = -1;
 int randr_event = -1, xkb_event = -1;
 bool started;
 
@@ -83,6 +94,27 @@ bool own(Window w) {
   std::lock_guard g(seen_lock);
   return ids.count(w) > 0;
 }
+bool own_through(Window w) {
+  std::lock_guard g(seen_lock);
+  auto it = ids.find(w);
+  return it != ids.end() && it->second.through;
+}
+bool own_floats(Window w) {
+  std::lock_guard g(seen_lock);
+  auto it = ids.find(w);
+  return it != ids.end() && it->second.floats;
+}
+bool own_at(int x, int y) {
+  std::lock_guard g(seen_lock);
+  for (auto &[w, m] : ids)
+    if (m.shown && m.floats && !m.through && x >= m.frame.x && y >= m.frame.y && x < m.frame.x + m.frame.w && y < m.frame.y + m.frame.h) return true;
+  return false;
+}
+void push(const hv_event &e) {
+  std::lock_guard g(pushed_lock);
+  pushed.push_back(e);
+  if (pushed_bell >= 0) eventfd_write(pushed_bell, 1);
+}
 void own_drawn(Window w, Box box) {
   std::lock_guard g(seen_lock);
   double now = seconds();
@@ -102,6 +134,10 @@ std::vector<Box> own_boxes() {
 
 /// What the desktop shows of it now.
 static void tell(Window w, Own &o) {
+  {
+    std::lock_guard g(seen_lock);
+    if (auto it = ids.find(w); it != ids.end()) it->second = {o.kind != 2, o.through, o.shown, o.frame};
+  }
   x::Box box;
   if (o.shown && o.kind == 2) box = o.frame;
   if (o.shown && o.kind != 2 && !o.drawn.empty()) box = {o.frame.x + o.drawn.x, o.frame.y + o.drawn.y, o.drawn.w, o.drawn.h};
@@ -144,7 +180,7 @@ uint32_t hv_own_make(int32_t kind, const char *title) {
   all[w] = o;
   {
     std::lock_guard hold(seen_lock);
-    ids[w] = true;
+    ids[w] = {kind != 2};
   }
   hv_own_title((uint32_t)w, title);
   if (kind == 0) hv_own_through((uint32_t)w, true);
@@ -174,7 +210,7 @@ void hv_own_place(uint32_t id, int32_t px, int32_t py, int32_t width, int32_t he
   auto &f = it->second.frame;
   if (f.x == px && f.y == py && f.w == width && f.h == height) return;
   f = {px, py, width, height};
-  if (it->second.kind == 2) {
+  if (it->second.kind == 2 || it->second.managed) {
     XSizeHints s{};
     s.flags = PPosition | USPosition | PSize | PMinSize | PMaxSize;
     s.x = px, s.y = py, s.width = s.min_width = s.max_width = width, s.height = s.min_height = s.max_height = height;
@@ -184,12 +220,36 @@ void hv_own_place(uint32_t id, int32_t px, int32_t py, int32_t width, int32_t he
   XFlush(l.d);
   tell(id, it->second);
 }
+/// GNOME on Wayland gives the keyboard to a window it manages, and to no other: one of Hover's becomes one while it needs it, without a frame,
+/// above the others and in no list. It is unmapped after this.
+static void manage(x::Link &l, Window id, Own &o, bool on) {
+  XWithdrawWindow(l.d, id, DefaultScreen(l.d));
+  XSetWindowAttributes a{};
+  a.override_redirect = !on;
+  XChangeWindowAttributes(l.d, id, CWOverrideRedirect, &a);
+  o.managed = on;
+  Atom type = x::atom(l.d, on ? "_NET_WM_WINDOW_TYPE_UTILITY" : "_NET_WM_WINDOW_TYPE_NOTIFICATION");
+  XChangeProperty(l.d, id, x::atom(l.d, "_NET_WM_WINDOW_TYPE"), XA_ATOM, 32, PropModeReplace, (unsigned char *)&type, 1);
+  if (!on) return;
+  long bare[] = {2, 0, 0, 0, 0};
+  XChangeProperty(l.d, id, x::atom(l.d, "_MOTIF_WM_HINTS"), x::atom(l.d, "_MOTIF_WM_HINTS"), 32, PropModeReplace, (unsigned char *)bare, 5);
+  Atom states[] = {x::atom(l.d, "_NET_WM_STATE_ABOVE"), x::atom(l.d, "_NET_WM_STATE_SKIP_TASKBAR"), x::atom(l.d, "_NET_WM_STATE_SKIP_PAGER"), x::atom(l.d, "_NET_WM_STATE_STICKY")};
+  XChangeProperty(l.d, id, x::atom(l.d, "_NET_WM_STATE"), XA_ATOM, 32, PropModeReplace, (unsigned char *)states, 4);
+  XWMHints hints{};
+  hints.flags = InputHint | StateHint, hints.input = True, hints.initial_state = NormalState;
+  XSetWMHints(l.d, id, &hints);
+  XSizeHints s{};
+  s.flags = PPosition | USPosition | PSize | PMinSize | PMaxSize;
+  s.x = o.frame.x, s.y = o.frame.y, s.width = s.min_width = s.max_width = o.frame.w, s.height = s.min_height = s.max_height = o.frame.h;
+  XSetWMNormalHints(l.d, id, &s);
+}
 void hv_own_show(uint32_t id, bool on) {
   auto &l = x::face();
   std::lock_guard g(l.lock);
   auto it = all.find(id);
   if (it == all.end() || it->second.shown == on) return;
   it->second.shown = on;
+  if (!on && it->second.managed) manage(l, id, it->second, false);
   if (on) XMapRaised(l.d, id);
   else if (it->second.kind == 2) XWithdrawWindow(l.d, id, DefaultScreen(l.d));
   else XUnmapWindow(l.d, id);
@@ -209,7 +269,15 @@ void hv_own_focus(uint32_t id) {
     std::lock_guard g(l.lock);
     auto it = all.find(id);
     if (it == all.end()) return;
-    if (it->second.kind != 2) {
+    if (it->second.kind != 2 && gnome::on()) {
+      auto &o = it->second;
+      if (!o.shown) return;
+      if (!o.managed) {
+        manage(l, id, o, true);
+        XMapRaised(l.d, id);
+        XSync(l.d, False);
+      }
+    } else if (it->second.kind != 2) {
       XWindowAttributes a;
       XSync(l.d, False);
       if (XGetWindowAttributes(l.d, id, &a) && a.map_state == IsViewable) XSetInputFocus(l.d, id, RevertToPointerRoot, CurrentTime);
@@ -217,6 +285,9 @@ void hv_own_focus(uint32_t id) {
       return;
     }
   }
+  // GNOME hears of it a moment later.
+  hv_window w;
+  for (int i = 0; gnome::on() && i < 20 && !gnome::window(id, &w); i++) usleep(10000);
   hv_window_activate(id);
 }
 void hv_own_title(uint32_t id, const char *title) {
@@ -233,6 +304,7 @@ void hv_own_through(uint32_t id, bool on) {
   auto it = all.find(id);
   if (it == all.end() || it->second.through == on) return;
   it->second.through = on;
+  tell(id, it->second);
   long mark = 1;
   if (on) {
     XShapeCombineRectangles(l.d, id, ShapeInput, 0, 0, nullptr, 0, ShapeSet, Unsorted);
@@ -382,7 +454,20 @@ int32_t hv_events_file(void) {
   auto &l = x::face();
   std::lock_guard g(l.lock);
   start(l);
-  return l.d ? ConnectionNumber(l.d) : -1;
+  if (!l.d || !gnome::on()) return l.d ? ConnectionNumber(l.d) : -1;
+  // One to wait on for both.
+  static int both = [&] {
+    int made = epoll_create1(EPOLL_CLOEXEC);
+    std::lock_guard hold(pushed_lock);
+    pushed_bell = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    for (int f : {ConnectionNumber(l.d), pushed_bell}) {
+      epoll_event e{};
+      e.events = EPOLLIN, e.data.fd = f;
+      epoll_ctl(made, EPOLL_CTL_ADD, f, &e);
+    }
+    return made;
+  }();
+  return both;
 }
 static const unsigned locks[] = {0, LockMask, Mod2Mask, LockMask | Mod2Mask};
 static unsigned mask(int m) { return (m & 1 ? ShiftMask : 0) | (m & 2 ? ControlMask : 0) | (m & 4 ? Mod1Mask : 0) | (m & 8 ? Mod4Mask : 0); }
@@ -523,6 +608,12 @@ bool hv_event_next(hv_event *out) {
   auto &l = x::face();
   std::lock_guard g(l.lock);
   if (!l.d) return false;
+  {
+    std::lock_guard hold(pushed_lock);
+    if (pushed_bell >= 0) hv_bell_quiet(pushed_bell);
+    waiting.insert(waiting.end(), pushed.begin(), pushed.end());
+    pushed.clear();
+  }
   while (waiting.empty() && XPending(l.d)) {
     XEvent e;
     XNextEvent(l.d, &e);
@@ -568,6 +659,8 @@ void hv_cursor_hide(bool on) {
   static bool hidden;
   if (!l.d || hidden == on) return;
   hidden = on;
+  // On Wayland a hidden arrow points at nothing: its clicks reach no program. GNOME's stays beside Hover's.
+  if (gnome::on()) return;
   // The server shows it again by itself if Hover ends.
   if (on) XFixesHideCursor(l.d, l.root);
   else XFixesShowCursor(l.d, l.root);
@@ -580,6 +673,7 @@ bool hv_shortcut_set(int32_t id, int32_t modifiers, int32_t code) {
   std::lock_guard g(l.lock);
   if (!l.d) return false;
   start(l);
+  if (gnome::on()) return gnome::shortcut(id, modifiers, code);
   hv_shortcut_remove(id);
   XSync(l.d, False);
   refused = false;
@@ -595,6 +689,7 @@ bool hv_shortcut_set(int32_t id, int32_t modifiers, int32_t code) {
   return !refused;
 }
 void hv_shortcut_remove(int32_t id) {
+  if (gnome::on()) return (void)gnome::shortcut(id, 0, 0);
   auto &l = x::face();
   std::lock_guard g(l.lock);
   auto it = shortcuts.find(id);

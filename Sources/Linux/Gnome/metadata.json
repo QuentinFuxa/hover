@@ -1,0 +1,7 @@
+{
+  "uuid": "hover@hcompany.ai",
+  "name": "Hover",
+  "description": "Lets Hover, and no other program, see the windows and use the pointer and the keyboard for you.",
+  "url": "https://github.com/hcompai/hover",
+  "shell-version": ["46", "47", "48", "49", "50"]
+}
