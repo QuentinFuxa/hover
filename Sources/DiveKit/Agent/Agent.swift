@@ -5634,7 +5634,7 @@ import ImageIO
             options: .regularExpression)
     }
 
-    /// scroll_to_end: small wheel steps at a steady pace (smooth to watch), until the page under the pointer
+    /// scroll_to_end: one screen after another (smooth to watch), until the page under the pointer
     /// stops moving twice in a row, or a minute has passed.
     private func scrollToEnd(x: Double, y: Double, up: Bool, frame: Frame, step: Int, gen: Int) async -> (reached: Bool, seconds: Double) {
         emit(gen, .caption(up ? "Scrolling to the top" : "Scrolling to the end"))
@@ -5649,11 +5649,11 @@ import ImageIO
                 touches = executor.pause.count
                 executor.userInterrupted = false
             }
-            let batch = await executor.run(["scroll \(Int(x)),\(Int(y)) \(up ? "up" : "down") 10"], on: frame, step: step)  // ~0.3 s
+            let batch = await executor.run(["move \(Int(x)),\(Int(y))", "scroll \(up ? -1000 : 1000)"], on: frame, step: step)  // ~0.6 s
             if batch.failed, executor.pause.count != touches { continue }
             if batch.failed { break }
             rounds += 1
-            try? await Task.sleep(nanoseconds: 250_000_000)  // a page that loads more as you go gets the time to
+            try? await Task.sleep(nanoseconds: 100_000_000)  // a page that loads more as you go gets the time to
             guard let next = await capture(gen) else { break }
             let change = FrameDiff.change(last, next, region: region) ?? 99
             last = next
