@@ -79,6 +79,7 @@ Each preference below goes after `defaults write io.holodive.agent`, for example
 |---|---|---|
 | `background -bool YES` | off | Work in the app in front without your pointer or screen (also in the Hover menu, **Work in the Background**). On the Mac only |
 | `makesTools -bool YES` | off | Let Holo write its own JavaScript tools, run in a sandbox, and read pages and addresses directly (also in the menu of Hover's menu bar icon, **Tools Hover Made**) |
+| `remembers -bool YES` | off | Keep what you ask Hover to remember, in your own words, and give it to Holo with each request (also in the Hover menu, [Memory](/guide/talk-and-type#what-you-ask-it-to-remember)) |
 | `taskEvidence -bool NO` | on | Disable task reminders, enhanced tool guidance and local foreground edit and outcome checks |
 | `historyRecord -bool NO` | on | Where long tasks and sessions drop old steps or requests from Holo's context, leave one line per dropped tool call (its words and result) or request (its words and answer), and keep a background request's result in the session; measured with `bench/general/run.mjs --long` (6 long tasks: 5 passed with it, none without) |
 | `orderedArguments -bool NO` | on | Send tool arguments in a random order at each launch, as before: some can then not be given |

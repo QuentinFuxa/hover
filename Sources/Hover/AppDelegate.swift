@@ -61,7 +61,7 @@ import DiveKit
             switch aside {
             case .partial(let prefix): self.answerBubble.update(prefix, final: false, aside: true)
             case .answer(let question, let answer):
-                self.answerBubble.update(answer, final: true, aside: true)
+                self.answerBubble.update(answer, final: true, aside: true, button: self.memoryButton())
                 self.conversation.answered(question, answer)
                 self.orb.update(self.conversation)
             case .leftAlone(let left): self.leaveAlone(left)
@@ -367,6 +367,22 @@ import DiveKit
         orb.say(notice.text, detail: notice.hint, quiet: true, hold: notice.hint == nil ? 2.5 : 6)
     }
 
+    /// Kept words in a menu.
+    static func short(_ words: String) -> String { words.count > 60 ? words.prefix(59).trimmingCharacters(in: .whitespaces) + "…" : words }
+
+    /// Takes back what the request changed in what Hover remembers, or forgets the rest of it.
+    private func memoryButton() -> (title: String, press: () -> Void)? {
+        guard let offer = agent.takeMemoryOffer() else { return nil }
+        buildMenu()  // it lists what is kept
+        return (
+            offer.title,
+            { [weak self] in
+                self?.answerBubble.update(offer.take(), final: true, aside: true)
+                self?.buildMenu()
+            }
+        )
+    }
+
     /// What the capsule said about the task before the user started speaking (to put it back).
     private var workText: String?
     private var userSpeaking = false
@@ -538,7 +554,7 @@ import DiveKit
         case .completed:
             // No success card, bubble or synthetic "Done" in the activity list, except for what was done out of sight.
             let places = agent.takeWorkedIn(), done = places.isEmpty ? nil : Phrases.done(in: places.map(\.name))
-            if let done { answerBubble.update(done, final: true, show: { places.last?.show() }) } else { answerBubble.taskMoved() }
+            if let done { answerBubble.update(done, final: true, button: (Phrases.show, { places.last?.show() })) } else { answerBubble.taskMoved() }
             companion.finish()
             record {
                 $0.outcome = done; $0.failed = false; $0.now = nil
@@ -557,12 +573,12 @@ import DiveKit
             orb.hideCard()
             // A question, the one before an order included, stays until the user answers it.
             question = ReplyPolicy.asksBack(answer)
-            let place = agent.takeWorkedIn().last
+            let place = agent.takeWorkedIn().last, memory = memoryButton()
             // The open list already shows an answer.
             if orb.listed, !question {
                 answerBubble.dismiss()
             } else {
-                answerBubble.update(answer, final: true, stays: question, show: place.map { place in { place.show() } })
+                answerBubble.update(answer, final: true, stays: question, button: memory ?? place.map { place in (Phrases.show, { place.show() }) })
             }
             // Closed while it was being written: no question is on screen, and nothing would ever say that it is written.
             if question, answerBubble.isFree { question = false }
