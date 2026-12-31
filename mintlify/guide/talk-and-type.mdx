@@ -24,7 +24,7 @@ The orb says one thing at a time:
 | The orb shows | Meaning |
 | --- | --- |
 | Nothing | Hover is off |
-| Listening | The microphone is on |
+| A lit microphone, no words | Hover listens |
 | Working | A task runs |
 | Paused | You are using the trackpad, the mouse or the keys |
 | Waiting for you | Hover asked something; the question stays until you answer |
@@ -78,7 +78,22 @@ afterwards; it never ticks the box for you.
 ## Conversation memory
 
 Hover remembers the conversation while it listens, and for five minutes after a reply. Say “Forget everything”, or choose
-**Forget This Conversation** in the menu, to start from nothing.
+**Forget This Conversation** in the menu, to start from nothing. To keep something longer, ask it to
+[remember](#what-you-ask-it-to-remember).
+
+## What you ask it to remember
+
+Off by default: turn on **Memory → Let Hover Remember What You Ask** in the Hover menu. Then say “Remember that my flights are always from
+Lyon”, or “From now on, export my reports as PDF”. Hover follows it in your later requests, also after it quits.
+
+- **It keeps your words, as you said them**, and only when you ask. A page, an email or a file can add nothing.
+- **It shows what it keeps**, with an **Undo** button. With the microphone always open, it asks before it keeps or forgets something.
+- **What you ask now comes first.** “A flight from Paris” is from Paris, whatever Hover remembers.
+- **It is never a yes.** Hover still [asks first](/safety/guardrails) before it sends, deletes or buys, even if you told it to remember not to.
+- **To see it or drop it,** ask “What do you remember about me?” or say “Forget what I said about flights”, or use the **Memory** menu.
+  “Forget everything” drops the conversation, and offers to drop this too.
+
+There is room for 800 characters in all, 200 for each thing. Hover turns down what looks like a password, a code or a card number.
 
 ## Sound volume
 

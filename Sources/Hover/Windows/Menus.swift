@@ -104,6 +104,7 @@
             out += [
                 NSMenuItem("Forget This Conversation") { [weak self] in self?.forgetConversation() }, .separator(), NSMenuItem("Speech", menu: speechMenu()),
                 NSMenuItem("Hidden from Holo", menu: hiddenMenu()), NSMenuItem("Tools Hover Made", menu: madeToolsMenu()),
+                NSMenuItem("Memory", menu: memoryMenu()),
                 NSMenuItem("Model & Voice…") { [weak self] in self?.openVault() }, NSMenuItem("Settings…") { [weak self] in self?.openSettings() },
             ]
             if Updater.available { out.append(NSMenuItem(updateTitle) { [weak self] in self?.update() }) }
@@ -125,7 +126,8 @@
                 NSMenuItem("Spoken Input", menu: languageMenu()),
                 NSMenuItem("Show Live Captions", on: live) { [weak self] in self?.toggleLiveCaptions() },
                 NSMenuItem("Glass Look", on: Preferences.glassLook) { [weak self] in self?.toggleGlassLook() },
-                NSMenuItem("Tools Hover Made", menu: madeToolsMenu()), NSMenuItem("Hidden from Holo", menu: hiddenMenu()), .separator(),
+                NSMenuItem("Tools Hover Made", menu: madeToolsMenu()), NSMenuItem("Memory", menu: memoryMenu()),
+                NSMenuItem("Hidden from Holo", menu: hiddenMenu()), .separator(),
                 NSMenuItem("Uninstall Hover…") { [weak self] in self?.uninstallHover() },
             ]
             SetupWindowController.shared.model.menu = out

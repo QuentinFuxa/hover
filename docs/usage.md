@@ -80,7 +80,7 @@ type; it grows with what you write. While a task runs, a square at the end stops
 listening. Drag the orb anywhere: what hangs from it follows, and it opens upwards in the lower half of the
 screen.
 
-The orb says one thing at a time: nothing when Hover is off, “Listening”, “Working”, “Paused” while you use
+The orb says one thing at a time: nothing when Hover is off, a microphone on it when Hover listens, “Working”, “Paused” while you use
 the trackpad, the mouse or the keys, or “Waiting for you” when Hover has asked something; the question stays until you
 answer. With the microphone off, the text field opens again once the question is written: type your answer and press Return. If you have typed or clicked in another app since your request,
 the field leaves the keyboard there: click it or press ⌃⌘H to answer. After a typed request, that field is under the question
@@ -95,7 +95,8 @@ under the orb; a ring marks where Hover is about to act. Other words correct the
 goes on once you have left. See [what Hover asks before it acts](guardrails.md).
 
 Hover remembers the conversation while it listens, and for five minutes after a reply. Say “Forget everything”, or choose
-**Forget This Conversation** in the menu, to start from nothing.
+**Forget This Conversation** in the menu, to start from nothing. To keep something longer, ask it to
+[remember](#what-you-ask-it-to-remember).
 
 When a CAPTCHA or a “verify you are human” page is in the way, Hover asks you to pass it and goes on by itself
 afterwards; it never ticks the box for you.
@@ -140,6 +141,20 @@ speech engine hears, and [Speech options](speech.md) for the engines and hands-f
 
 - **Language.** Hover replies in the language of your request, whatever the language of the screen,
   and can draft or translate text in the language you ask for. What it says by itself during a task is in English or French.
+
+## What you ask it to remember
+
+Off by default: turn on **Memory → Let Hover Remember What You Ask** in the Hover menu. Then say “Remember that my flights are always from
+Lyon”, or “From now on, export my reports as PDF”. Hover follows it in your later requests, also after it quits.
+
+- **It keeps your words, as you said them**, and only when you ask. A page, an email or a file can add nothing.
+- **It shows what it keeps**, with an **Undo** button. With the microphone always open, it asks before it keeps or forgets something.
+- **What you ask now comes first.** “A flight from Paris” is from Paris, whatever Hover remembers.
+- **It is never a yes.** Hover still [asks first](guardrails.md) before it sends, deletes or buys, even if you told it to remember not to.
+- **To see it or drop it,** ask “What do you remember about me?” or say “Forget what I said about flights”, or use the **Memory** menu.
+  “Forget everything” drops the conversation, and offers to drop this too.
+
+There is room for 800 characters in all, 200 for each thing. Hover turns down what looks like a password, a code or a card number.
 
 ## Working in the background
 

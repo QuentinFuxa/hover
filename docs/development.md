@@ -366,6 +366,14 @@ screen content and server load.
 - **Instant commands.** Directions, enter, space, escape, "left three times", "again", and browser shortcuts
   (next tab, back, reload, zoom, copy, paste, page down…) run as key presses. Hands-free mode still checks who is being addressed. In a game,
   a lone word that is one letter off a direction still counts ("Lef" → left).
+- **Clicks by name.** “File, Export to PDF” is one reply of Holo's: a click, then `click_named` for the item it has not seen yet
+  (`NamedClick.swift`). Without exactly one control of that name, nothing is clicked and Holo looks. On a made-up app in Chrome without a window
+  (`bench/named/run.mjs`, 30 December 2026, `holo4-27b`), 2.7 turns and 4.2 s a task instead of 3.4 and 4.9 s (10 tasks, 3 runs each), and on
+  8 requests written after the wording was fixed, 2.8 turns and 4.2 s instead of 3.3 and 4.9 s (2 runs each). Every task passed either way.
+  In the app, on a menu of Calculator and two tasks on that same page (2 runs each way): with one reply for both clicks, 3 of the 6 runs, the last click
+  came 3.3 to 3.7 s after the request, instead of 4.6 to 5.2 s for the same two tasks without it. A page too long to read in 0.6 s (a long Wikipedia article) is looked at as before.
+  On Ubuntu with Xfce (12 runs each way on four tasks, 30 December 2026), the last click came after 6.0 s on average instead of 8.2 s. AT-SPI takes
+  about a second to read a whole window, so in an open menu only the menu is read.
 - **Several moves per call.** `press_keys` lets Holo send its next 3–4 moves at once in a keyboard game.
 - **Light context.** Earlier screenshots stay in context at 480 px: three full frames took 927 ms to a decision,
   the current frame plus two small ones 590 ms, as fast as one frame. Making them small changes the prompt two steps back, so a
@@ -381,6 +389,11 @@ screen content and server load.
   half becomes one line per action and per screen. Up to 12,000 characters of screen text stay there: the first pages,
   where the rules of a task are read, and the most recent ones. On the user's own server, whose context may be short, the
   40,000 characters count everything written, reasoning and results of tools included.
+- **What the user asks to remember** (`Memory.swift`, off by default) goes beside the request, so that the instructions before it
+  stay in the server's cache. Only words found in what the user said are kept. On a made-up page in Chrome without a window (`bench/memory/run.mjs`,
+  30 December 2026, `holo4-27b`, 2 runs each), Holo kept what it was asked to in 26 runs of 26 and nothing else in 14 of 14, followed it where
+  it mattered in 20 of 22 (none without it), and put the request first in 20 of 20. 8 of the 42 requests were written after the wording was
+  fixed, and passed both times. Full, it takes 640 tokens: the first decision came after 517 ms instead of 500 ms (median of 10).
 - **Warm connection.** A ping every 20 s while Hover is in use; a cold connection cost 0.7–2 s.
 - **Several models.** Each [Holo 4 model](models.md) has its own rate limit. When one has no room left in the minute,
   the call goes to the next.

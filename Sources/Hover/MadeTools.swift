@@ -59,6 +59,41 @@ extension AppDelegate {
         change { try ToolBox.remove(name) }
     }
 
+    // MARK: what the user asked Hover to remember
+
+    func memoryMenu() -> NSMenu {
+        let menu = NSMenu()
+        let on = menu.addItem(withTitle: "Let Hover Remember What You Ask", action: #selector(toggleMemory), keyEquivalent: "")
+        on.state = Preferences.remembers ? .on : .off
+        on.target = self
+        let kept = Memory.kept
+        guard !kept.isEmpty else { return menu }
+        menu.addItem(.separator())
+        for words in kept {
+            let one = NSMenu()
+            let forget = one.addItem(withTitle: "Forget", action: #selector(forgetWords(_:)), keyEquivalent: "")
+            forget.representedObject = words
+            forget.target = self
+            menu.addItem(withTitle: Self.short(words), action: nil, keyEquivalent: "").submenu = one
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Forget All of It", action: #selector(forgetAllWords), keyEquivalent: "").target = self
+        return menu
+    }
+
+    @objc func toggleMemory() {
+        Preferences.remembers.toggle()
+        agent.settings.remembers = Preferences.remembers
+        buildMenu()
+    }
+
+    @objc func forgetWords(_ sender: NSMenuItem) {
+        guard let words = sender.representedObject as? String else { return }
+        change { try Memory.forget(words) }
+    }
+
+    @objc func forgetAllWords() { change { try Memory.forgetAll() } }
+
     private func change(_ body: () throws -> Void) {
         do { try body() } catch { NSAlert(error: error).runModal() }
         buildMenu()

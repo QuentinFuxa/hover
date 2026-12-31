@@ -75,9 +75,12 @@ extension AppDelegate {
         }
         let tools = NSMenuItem(title: "Tools Hover Made", action: nil, keyEquivalent: "")
         tools.submenu = madeToolsMenu()
+        let memory = NSMenuItem(title: "Memory", action: nil, keyEquivalent: "")
+        memory.submenu = memoryMenu()
         out += [
             line("Forget This Conversation", #selector(forgetConversation)),
             .separator(),
+            memory,
             tools,
             line("Model & Voice…", #selector(openVault)),
             line("Settings…", #selector(openSettings)),

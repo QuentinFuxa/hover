@@ -48,6 +48,8 @@ import ImageIO
         public var hybridControls = Preferences.hybridControls
         /// Local task state, foreground write checks and action receipts.
         public var taskEvidence = Preferences.taskEvidence
+        /// Holo may click a control it has not seen yet by its name (`NamedClick`).
+        public var namedClicks = Preferences.namedClicks
         /// Give a single weak visual signal a fast re-check before switching on reasoning.
         public var adaptiveThinking = Preferences.adaptiveThinking
         /// Start a provisional call while the live screen settles after an action.
@@ -68,6 +70,8 @@ import ImageIO
         public var judgeRisky = Preferences.judgeRisky
         /// Holo may write its own tools, read the page's elements and fetch addresses.
         public var makesTools = Preferences.makesTools
+        /// The user can ask Hover to remember something for their later requests (`Memory`).
+        public var remembers = Preferences.remembers
         /// Just before a click, the target must look as it did in Holo's screenshot (`ClickGuard`).
         public var clickGuard = Preferences.clickGuard
         /// Hands-free: start the model call before the end of the user's turn.
@@ -519,13 +523,16 @@ import ImageIO
         }
         asks.overtaken()  // an instant command's question waits outside any task: a later "yes" must not do it
         log?.event("forgotten", [:])
+        remembered = nil
         eraseMarks()
         messages = Array(messages.prefix(1))
         conversation = UUID().uuidString
         corrections = []; screenTexts = []; steady = SteadyPrompt()
         requestText = nil; lastTask = nil; endedAt = nil
         Phrases.follow(asked)
-        let reply = Phrases.shown(Self.forgotten)
+        let keeps = settings.remembers && !Memory.kept.isEmpty
+        let reply = Phrases.shown(keeps ? Memory.stillKept : Self.forgotten)
+        memoryOffer = !keeps ? nil : .init(title: Phrases.shown("Forget It Too")) { Phrases.shown(Self.write([]) ? Memory.emptied : Memory.unwritten) }
         emit(generation, .finished(reply))
         wait = OrderWait(); openRequests = []
         guard voiceActive else { return }
@@ -673,7 +680,8 @@ import ImageIO
     private func interjection(_ text: String, handsFree: Bool) -> Task<Interjection.Kind, Never>? {
         guard settings.asides, !HoloClient.isSelfHosted, let client, let task = currentRequest else { return nil }
         let front = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? lastOtherApp : $0 }
-        let prompt = Interjection.prompt(text, task: task, app: executor.background?.name ?? front?.localizedName, handsFree: handsFree)
+        let prompt = Interjection.prompt(
+            text, task: task, app: executor.background?.name ?? front?.localizedName, handsFree: handsFree, remembers: settings.remembers)
         let aside = settings.asideThreshold
         let addressed = Interjection.addressed(handsFree: handsFree, threshold: settings.addressedThreshold, aside: aside)
         let vouched = vouched
@@ -913,7 +921,9 @@ import ImageIO
         running = false; busy = false; voiceActive = false
         steering.removeAll(); restartable = false; restartRequested = false
         dropAsides()
-        if let reason { onPhase?(.failed(reason)) }  // shown to the user verbatim
+        guard let reason else { return }
+        onPhase?(.failed(reason))  // shown to the user verbatim
+        tellMemory()
     }
 
     // MARK: sessions
@@ -983,7 +993,7 @@ import ImageIO
         let late = takeLateWords()
         if case .aborted = outcome { endedAt = nil } else { joinAsides(); endedAt = ProcessInfo.processInfo.systemUptime }
         switch outcome {
-        case .answered(let a): emit(gen, replyPolicy.completion(a))
+        case .answered(let a): emit(gen, completion(a))
         case .failed(let m): fail(gen, m)
         case .aborted: return
         }
@@ -1541,7 +1551,7 @@ import ImageIO
             }
             switch outcome {
             case .answered(let a):
-                let completion = self.replyPolicy.completion(a)
+                let completion = self.completion(a)
                 if case .finished(let text) = completion {
                     self.emit(gen, .said(text))
                     if self.settings.voiceReplies {
@@ -1553,6 +1563,7 @@ import ImageIO
             case .failed(let m):
                 self.emit(gen, .said(m))
                 self.emit(gen, .failed(m))
+                self.tellMemory()
                 self.emit(gen, .listening)
             case .aborted:
                 if self.messages.count > mark { self.messages.removeSubrange(mark...) }
@@ -1931,6 +1942,7 @@ import ImageIO
         var notes0 = Self.hints(for: request + Self.pageInFront())
         let looksOnly = LookOnly.asks(request, after: messages)
         if looksOnly { notes0.insert(LookOnly.hint, at: 0) }
+        if !namedClicks().isEmpty { notes0.append(NamedClick.hint) }
         if settings.makesTools, executor.background == nil {
             notes0.append(MadeTool.note)
             if inBrowser(), HiddenWindows.front == nil, GoogleSheet.inFront(pid: observationPID) { notes0.append(GoogleSheet.note) }
@@ -1946,6 +1958,8 @@ import ImageIO
         restAsked = SpokenAnswer.offered(request, after: messages) != nil
         if restAsked { replyPolicy.showAnswer() }
         if let aloud = goesOn ? SpokenAnswer.rest : SpokenAnswer.note(for: request) { notes0.append(aloud) }
+        listed = settings.remembers ? Memory.kept : []
+        if settings.remembers, let note = Memory.note(listed, changes: backgroundTurn == nil) { notes0.append(note) }
         let requestMessage = "The user says: \(request)" + (notes0.isEmpty ? "" : "\n(Notes: " + notes0.joined(separator: " ") + ")")
         let asksAgain = Self.asksAgain(request, after: messages)
         messages.append(.user(requestMessage))
@@ -2228,7 +2242,9 @@ import ImageIO
 
             // An app or a page may have opened on another display: follow the focused window.
             if executor.background == nil,
-                turn.calls.contains(where: { ["open_app", "go_to_url", "click", "double_click", "hotkey", "press_keys", "write"].contains($0.name) })
+                turn.calls.contains(where: {
+                    ["open_app", "go_to_url", "click", NamedClick.name, "double_click", "hotkey", "press_keys", "write"].contains($0.name)
+                })
             {
                 let now = Displays.working()
                 if now != observed, Displays.all().count > 1 {
@@ -2279,7 +2295,8 @@ import ImageIO
             frame = next
             // Only zoom in on an actual target, never a stale focus left over from a previous action (e.g. after a
             // keyboard shortcut).
-            let targeted = turn.calls.last.map { RiskJudge.verbs.contains($0.name) || ["scroll", "drag", "drag_and_drop"].contains($0.name) } ?? false
+            let targeted =
+                turn.calls.last.map { RiskJudge.verbs.contains($0.name) || [NamedClick.name, "scroll", "drag", "drag_and_drop"].contains($0.name) } ?? false
             // A key acts on the whole window, not where the last click was.
             let aim = Self.onlyKeys(turn.calls.map(\.name)) ? nil : executor.focus
             let observedEffect: FrameDiff.Effect? =
@@ -2901,6 +2918,8 @@ import ImageIO
         }
         if turn.failed || turn.answer != nil { turn.outputs.append("skipped: an earlier call in this turn failed or answered"); return .next }
         run.cuts = 0
+        if call.name == NamedClick.name { return await clickNamed(call, c, &run, &turn) }
+        if settings.remembers, [Memory.remember, Memory.forget].contains(call.name) { return await changeMemory(call, &run, &turn) }
         // Ask about the concrete proposal, never classify a business
         // decision by the wording on a control. The ordinary safety
         // gates still apply even if the conditions are supported.
@@ -2996,7 +3015,8 @@ import ImageIO
         var translated = HoloTools.translate(name: call.name, args: call.args)
         // In the background the user's own browser may not work: the one asked for is opened.
         if call.name == "open_app", executor.background == nil, let app = call.args["name"] as? String,
-            let mine = Browser.substitute(app, request: run.request)
+            // "Use Safari for the web", remembered, names one too.
+            let mine = Browser.substitute(app, request: ([run.request] + listed).joined(separator: "\n"))
         {
             log?.event("browserSwap", ["from": app, "to": mine])
             translated.lines = ["open " + mine]; translated.caption = "Open · " + mine
@@ -3108,6 +3128,93 @@ import ImageIO
         turn.outputs.append(text)
         turn.failed = failed
         return .next
+    }
+
+    // MARK: what the user asked Hover to remember
+
+    /// What the note of the current request lists: its numbers mean these words to the end of the task.
+    private var listed: [String] = []
+    /// What changed since the user was last told.
+    private var remembered: Memory.Change?
+
+    /// What a button under the reply can do about it. `take` does it, and gives what to say then.
+    public struct MemoryOffer {
+        public let title: String
+        public let take: @MainActor () -> String
+    }
+    private var memoryOffer: MemoryOffer?
+    /// Read once, when the reply is shown.
+    public func takeMemoryOffer() -> MemoryOffer? {
+        defer { memoryOffer = nil }
+        return memoryOffer
+    }
+
+    private static func write(_ list: [String]) -> Bool { (try? Memory.save(list)) != nil }
+
+    func memoryTools() -> [[String: Any]] { settings.remembers && backgroundTurn == nil ? Memory.tools(listed) : [] }
+
+    private func changeMemory(_ call: HoloClient.ToolCall, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult {
+        restartable = false; turn.ran = true
+        run.asksAgain = false
+        let said = messages.compactMap(Self.userWords) + [run.request] + corrections
+        func refuse(_ why: String) -> CallResult {
+            turn.outputs.append("✗ " + why)
+            turn.failed = true
+            return .next
+        }
+        let change: Memory.Change
+        switch Memory.call(call.name, call.args, kept: Memory.kept, listed: listed, said: said) {
+        case .changed(let c): change = c
+        case .refused(let why):
+            log?.event("memoryRefused", metrics: .init(step: run.step), debug: ["tool": call.name, "why": why])
+            return refuse(why)
+        }
+        guard let told = change.told else { return refuse("These words are not kept any more.") }
+        // The microphone hears the whole room.
+        if voiceActive, !pushToTalk, !settings.wakeWord {
+            let question = UserAsk.Question(
+                text: Phrases.shown(call.name == Memory.forget ? "Forget this?" : "Remember this?"), detail: Phrases.shown(told), point: nil,
+                french: Phrases.french, effect: nil)
+            let answer = await asks.ask(question)
+            guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+            guard answer == .yes else { return refuse("Nothing changed: the user did not agree. Do not try again.") }
+        }
+        guard Self.write(change.after) else { return refuse(Memory.unwritten) }
+        remembered = remembered?.then(change) ?? change
+        log?.event("memory", metrics: .init(step: run.step, length: change.after.count), debug: ["told": told])
+        turn.outputs.append("Done. Hover shows the user the words it keeps: do not repeat them. If they asked for nothing else, call answer with “OK”.")
+        return .next
+    }
+
+    /// The user's own words in a message of the history, without what Hover wrote beside them.
+    nonisolated static func userWords(_ message: Message) -> String? {
+        let prefix = "The user says: "
+        guard message.role == .user, let text = message.text, text.hasPrefix(prefix) else { return nil }
+        return text.dropFirst(prefix.count).components(separatedBy: "\n(Notes: ")[0]
+    }
+
+    /// The end of a request, with what it changed in what Hover remembers.
+    func completion(_ answer: String) -> Phase {
+        let end = replyPolicy.completion(answer)
+        guard let line = memoryLine() else { return end }
+        if case .finished(let text) = end { return .finished(text + "\n\n" + line) }
+        return .finished(line)
+    }
+
+    /// A request that failed or was stopped may have changed it too.
+    private func tellMemory() {
+        guard let line = memoryLine() else { return }
+        onAside?(.answer(question: currentRequest ?? "", line))
+    }
+
+    private func memoryLine() -> String? {
+        guard let change = remembered else { return nil }
+        remembered = nil
+        guard let told = change.told else { return nil }
+        memoryOffer = .init(title: Phrases.shown("Undo")) {
+            Phrases.shown(Self.write(change.undone(in: Memory.kept)) ? Memory.undone : Memory.unwritten)
+        }
+        return Phrases.shown(told)
     }
 
     // MARK: showing instead of doing
@@ -4054,6 +4161,89 @@ import ImageIO
         return await dispatch(call, context, &run, &turn)
     }
 
+    private func namedClicks() -> [[String: Any]] {
+        settings.namedClicks && settings.accessibility && settings.hybridControls && executor.background == nil ? [NamedClick.schema] : []
+    }
+
+    /// The app whose controls are looked for. A self-test sets it.
+    lazy var namedIn: @MainActor () -> pid_t? = { [unowned self] in observationPID }
+    /// The control with this name in the app in front. A self-test sets it.
+    var named: @Sendable (String, pid_t, CGRect) -> NamedClick.Found = { NamedClick.find($0, pid: $1, display: $2) }
+
+    /// Whether it stays in its place. A self-test sets it.
+    var namedStays: @Sendable (AXElement) -> Bool = { NamedClick.stays($0) }
+
+    /// How long it is waited for (`NamedClick.patience`). A self-test shortens it.
+    var namedPatience = NamedClick.patience
+
+    /// `click_named`: waits for the control, then the click is checked on a new look, as if Holo had just made it.
+    private func clickNamed(_ call: HoloClient.ToolCall, _ c: StepContext, _ run: inout TaskRun, _ turn: inout StepTurn) async -> CallResult {
+        let name = (call.args["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        restartable = false; turn.ran = true
+        func refuse(_ why: String) -> CallResult {
+            log?.event("namedClickHeld", metrics: .init(step: run.step), debug: ["name": name, "why": why])
+            turn.outputs.append("✗ Not clicked: \(why) Look at the new screenshot.")
+            turn.failed = true
+            turn.needsFreshFrame = true
+            return .next
+        }
+        guard executor.background == nil, !name.isEmpty else { return refuse("click_named needs a name, and the app in front.") }
+        guard !NamedClick.needsLook(name) else { return refuse("“\(name.prefix(80))” may have an effect: see it before you click it.") }
+        emit(run.gen, .caption("Click · " + name))
+        var why = "the screen could not be read.", blind: TimeInterval?
+        // Only the control has to be still, not the whole screen. A page or an app that loads is waited for.
+        var frame =
+            turn.navigated ? await settled(after: turn.touched, navigated: true, gen: run.gen, actionEnded: turn.actionEnded) : await look(run.gen)
+        let started = ProcessInfo.processInfo.systemUptime, limit = namedPatience(turn.navigated)
+        while true {
+            guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+            if !steering.isEmpty { turn.outputs.append("Not done: the user just spoke. Read their words first."); return .next }
+            if pausedSinceLook(&turn) { return .next }
+            guard await sensitive() == nil else { return refuse("this place is the user's alone.") }
+            if let now = frame, now.displayID == c.frame.displayID, let pid = namedIn() {
+                let found = await Task.detached(priority: .userInitiated) { [named, bounds = now.bounds] in named(name, pid, bounds) }.value
+                switch found {
+                case .one(let control):
+                    let point = now.grid(NamedClick.aim(control))
+                    // The page or the app before may show the same name until the new one is there.
+                    let old = turn.touched && point.map { !ClickGuard.moved(seen: c.frame, now: now, x: Double($0.x), y: Double($0.y)) } ?? true
+                    // In the same page it may well have stayed: Holo named it after all.
+                    if old, turn.navigated || ProcessInfo.processInfo.systemUptime - started < NamedClick.stayPatience {
+                        why = "“\(name.prefix(80))” was already there before the last action."
+                        break
+                    }
+                    why = "“\(name.prefix(80))” keeps moving."
+                    try? await Task.sleep(nanoseconds: 80_000_000)
+                    let stays = await Task.detached(priority: .userInitiated) { [namedStays] in namedStays(control) }.value
+                    guard stays, let still = await look(run.gen), still.displayID == now.displayID, namedIn() == pid,
+                        let click = NamedClick.click(call, on: control, frame: still)
+                    else { break }
+                    guard !Task.isCancelled, isCurrent(run.gen) else { return .end(.aborted) }
+                    log?.event("namedClick", metrics: .init(step: run.step, ms: ms(since: started)), debug: ["name": name])
+                    let context = StepContext(client: c.client, frame: still, frontAtLook: pid, text: screenText(still.jpeg))
+                    if let check = await humanCheck(context, click, &run) {
+                        turn.outputs.append(HumanCheck.refusal)
+                        turn.failed = true
+                        turn.humanCheck = check
+                        return .next
+                    }
+                    return await dispatch(click, context, &run, &turn)
+                case .not(let reason, let waits):
+                    (why, blind) = (reason, nil)
+                    if !waits { return refuse(why) }
+                case .blind:
+                    let now = ProcessInfo.processInfo.systemUptime
+                    (why, blind) = ("the controls of this app cannot be read by their names. Click them on the screenshot.", blind ?? now)
+                    if let blind, now - blind > NamedClick.blindPatience { return refuse(why) }
+                }
+            }
+            let waited = ProcessInfo.processInfo.systemUptime - started
+            if waited > limit { return refuse(why) }
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            frame = await look(run.gen)
+        }
+    }
+
     /// A tool call that acts on the screen: its lines adjusted, its target checked, then run.
     private func act(
         _ call: HoloClient.ToolCall, _ translated: HoloTools.Step, pointer: PointerAction?, checkCondition: Bool,
@@ -4768,7 +4958,7 @@ import ImageIO
             for: request + steerLog + Self.pageInFront(), displays: Displays.all().count,
             spreadsheet: sheetApp() != nil, finder: finderApp() != nil, app: eventsApp()?.bundleID,
             inFront: executor.background == nil, marked: !executor.marks.marks.isEmpty)
-        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + liveTools() + extraTools() }
+        guard backgroundTurn != nil else { return tools + (takesNotes ? [Notebook.tool] : []) + namedClicks() + memoryTools() + liveTools() + extraTools() }
         let browser = executor.background.map { Browser.isBrowser($0.name) } ?? false
         return tools.filter {
             guard let function = $0["function"] as? [String: Any], let name = function["name"] as? String else { return false }
@@ -5752,7 +5942,7 @@ import ImageIO
             options: .regularExpression)
     }
 
-    /// scroll_to_end: small wheel steps at a steady pace (smooth to watch), until the page under the pointer
+    /// scroll_to_end: one screen after another (smooth to watch), until the page under the pointer
     /// stops moving twice in a row, or a minute has passed.
     private func scrollToEnd(x: Double, y: Double, up: Bool, frame: Frame, step: Int, gen: Int) async -> (reached: Bool, seconds: Double) {
         emit(gen, .caption(up ? "Scrolling to the top" : "Scrolling to the end"))
@@ -5767,11 +5957,11 @@ import ImageIO
                 touches = executor.pause.count
                 executor.userInterrupted = false
             }
-            let batch = await executor.run(["scroll \(Int(x)),\(Int(y)) \(up ? "up" : "down") 10"], on: frame, step: step)  // ~0.3 s
+            let batch = await executor.run(["move \(Int(x)),\(Int(y))", "scroll \(up ? -1000 : 1000)"], on: frame, step: step)  // ~0.6 s
             if batch.failed, executor.pause.count != touches { continue }
             if batch.failed { break }
             rounds += 1
-            try? await Task.sleep(nanoseconds: 250_000_000)  // a page that loads more as you go gets the time to
+            try? await Task.sleep(nanoseconds: 100_000_000)  // a page that loads more as you go gets the time to
             guard let next = await capture(gen) else { break }
             let change = FrameDiff.change(last, next, region: region) ?? 99
             last = next
@@ -6312,6 +6502,7 @@ import ImageIO
     private func fail(_ gen: Int, _ message: String) {
         log?.event("fail", ["message": message])
         emit(gen, .failed(message))
+        if isCurrent(gen) { tellMemory() }
     }
 
     // MARK: takeover — real clicks/keys interrupt the batch; Esc twice stops the task.

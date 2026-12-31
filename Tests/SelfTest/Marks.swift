@@ -60,8 +60,10 @@ private func page(_ scrolled: Int = 0, pointer: CGPoint? = nil, patch: CGRect? =
 
     let ringed = drawn([
         "marks": [
-            ["kind": "circle", "text": "", "x1": 325, "y1": 365, "x2": 350, "y2": 385], ["kind": "text", "text": "Revenue", "x1": 360, "y1": 360, "x2": 640, "y2": 385],
-            ["kind": "circle", "text": "", "x1": 325, "y1": 408, "x2": 355, "y2": 428], ["kind": "text", "text": "Tickets", "x1": 370, "y1": 410, "x2": 640, "y2": 430],
+            ["kind": "circle", "text": "", "x1": 325, "y1": 365, "x2": 350, "y2": 385],
+            ["kind": "text", "text": "Revenue", "x1": 360, "y1": 360, "x2": 640, "y2": 385],
+            ["kind": "circle", "text": "", "x1": 325, "y1": 408, "x2": 355, "y2": 428],
+            ["kind": "text", "text": "Tickets", "x1": 370, "y1": 410, "x2": 640, "y2": 430],
             ["kind": "text", "text": "Far", "x1": 700, "y1": 800, "x2": 800, "y2": 830],
             ["kind": "text", "text": "Score", "x1": 360, "y1": 400, "x2": 400, "y2": 405, "stays": true],
         ]
@@ -101,13 +103,24 @@ private func page(_ scrolled: Int = 0, pointer: CGPoint? = nil, patch: CGRect? =
         ("by writing all of them again", ["marks": [idea("✅ 1. Add a README", 850), idea("2. Add a changelog", 900), idea("3. Add templates", 950)]]),
         (
             "with a check beside the words, all moved",
-            ["marks": [idea("☑", 850, ["x1": 35, "x2": 45]), idea("1. Add a README", 860, ["color": "green"]), idea("2. Add a changelog", 910), idea("3. Add templates", 960)]]
+            [
+                "marks": [
+                    idea("☑", 850, ["x1": 35, "x2": 45]), idea("1. Add a README", 860, ["color": "green"]), idea("2. Add a changelog", 910),
+                    idea("3. Add templates", 960),
+                ]
+            ]
         ),
         ("with another sign", ["marks": [idea("☑️ 1. Add a README", 850), idea("2. Add a changelog", 900), idea("3. Add templates", 950)]]),
     ] as [(String, [String: Any])] {
         for stays in [true, false] {
             let marks = ScreenMarks()
-            _ = drawn(["marks": [idea("1. Add a README", 850, ["stays": stays]), idea("2. Add a changelog", 900, ["stays": stays]), idea("3. Add templates", 950, ["stays": stays])]], on: marks)
+            _ = drawn(
+                [
+                    "marks": [
+                        idea("1. Add a README", 850, ["stays": stays]), idea("2. Add a changelog", 900, ["stays": stays]),
+                        idea("3. Add templates", 950, ["stays": stays]),
+                    ]
+                ], on: marks)
             _ = drawn(second, on: marks)
             check(
                 marks.marks.map(\.text) == ["1. Add a README", "2. Add a changelog", "3. Add templates"] && marks.marks.map(\.done) == [true, false, false],

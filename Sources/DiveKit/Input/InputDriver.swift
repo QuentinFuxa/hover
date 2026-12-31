@@ -199,36 +199,53 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
         if halted { throw InputError(Self.interrupted) }
     }
 
+    /// Sideways it glides. Up and down the wheel turns by whole notches: a map zooms by them.
     public func scroll(at p: CGPoint, direction: Command.Direction, notches: Int) async {
         await move(to: p)
-        let (dy, dx): (Int32, Int32) =
-            switch direction {
-            case .up: (3, 0);
-            case .down: (-3, 0);
-            case .left: (0, 3);
-            case .right: (0, -3)
+        switch direction {
+        case .left, .right:
+            let lines = 3 * notches * (direction == .right ? 1 : -1)
+            // A browser scrolls 40 points a line. Off the Mac, only whole notches are sure to be heard.
+            await glide(.line, ScrollGlide(down: 0, right: lines, points: Double(abs(lines)) * 40, grain: Self.isMac ? 1 : 3), at: p)
+        case .up, .down:
+            for _ in 0..<notches {
+                if Task.isCancelled || halted { return }
+                wheel(.line, down: direction == .down ? 3 : -3, right: 0, at: p)
+                try? await Task.sleep(nanoseconds: 30_000_000)
             }
-        for _ in 0..<notches {
-            if Task.isCancelled || halted { return }
-            let e = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)
-            e?.location = p
-            post(e)
-            try? await Task.sleep(nanoseconds: 30_000_000)
         }
     }
 
     /// Pixel scroll at the pointer; positive = content moves so you see further down/right.
     public func scroll(pixelsDown dy: Double, right dx: Double) async {
-        let steps = max(1, Int(max(abs(dy), abs(dx)) / 60))
-        for _ in 0..<steps {
+        // Five points are six units of a PC's wheel: no part of one is lost on the way.
+        await glide(
+            .pixel, ScrollGlide(down: Int(dy.rounded()), right: Int(dx.rounded()), points: max(abs(dy), abs(dx)), grain: Self.isMac ? 1 : 5))
+    }
+
+    #if os(macOS)
+        private static let isMac = true
+    #else
+        private static let isMac = false
+    #endif
+
+    private func glide(_ units: CGScrollEventUnit, _ glide: ScrollGlide, at p: CGPoint? = nil) async {
+        var glide = glide, time = 0.0
+        // As for the pointer, the clock says where it is.
+        let began = ContinuousClock.now
+        while time < 1 {
+            try? await Task.sleep(nanoseconds: 8_000_000)
             if Task.isCancelled || halted { return }
-            let e = CGEvent(
-                scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
-                wheel1: Int32(-dy / Double(steps)), wheel2: Int32(-dx / Double(steps)), wheel3: 0)
-            e?.location = pointer
-            post(e)
-            try? await Task.sleep(nanoseconds: 16_000_000)
+            time = glide.seconds > 0 ? (ContinuousClock.now - began) / .seconds(glide.seconds) : 1
+            let step = glide.step(at: time)
+            if step.down != 0 || step.right != 0 { wheel(units, down: step.down, right: step.right, at: p ?? pointer) }
         }
+    }
+
+    private func wheel(_ units: CGScrollEventUnit, down: Int, right: Int, at p: CGPoint) {
+        let e = CGEvent(scrollWheelEvent2Source: source, units: units, wheelCount: 2, wheel1: Int32(-down), wheel2: Int32(-right), wheel3: 0)
+        e?.location = p
+        post(e)
     }
 
     // MARK: keys

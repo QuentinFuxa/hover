@@ -80,6 +80,9 @@ public enum Preferences {
     /// Bind foreground clicks to native controls and validate them again before dispatch
     public static var hybridControls: Bool { store.object(forKey: "hybridControls") as? Bool ?? true }
 
+    /// Holo may name a control that its last action is about to bring up, and Hover clicks it when it is there
+    public static var namedClicks: Bool { store.object(forKey: "namedClicks") as? Bool ?? true }
+
     /// Task reminders, enhanced tool guidance and local foreground edit and outcome checks
     public static var taskEvidence: Bool { store.object(forKey: "taskEvidence") as? Bool ?? true }
 
@@ -107,7 +110,7 @@ public enum Preferences {
     /// Seconds without your input before a paused task goes on
     public static var touchResume: Double { store.object(forKey: "touchResume") == nil ? 2 : max(0.5, store.double(forKey: "touchResume")) }
 
-    /// Show each word heard and each step in the orb's capsule, instead of off, listening and working
+    /// Show each word heard and each step in the orb's capsule, instead of “Working”
     public static var liveCaptions: Bool {
         get { store.bool(forKey: "liveCaptions") }
         set { store.set(newValue, forKey: "liveCaptions") }
@@ -309,6 +312,12 @@ public enum Preferences {
     public static var makesTools: Bool {
         get { store.bool(forKey: "makesTools") }
         set { store.set(newValue, forKey: "makesTools") }
+    }
+
+    /// Keep what the user asks Hover to remember, in their own words, and give it to Holo with each request (`Memory`)
+    public static var remembers: Bool {
+        get { store.bool(forKey: "remembers") }
+        set { store.set(newValue, forKey: "remembers") }
     }
 
     public static var allowURLControl: Bool { store.bool(forKey: "allowURLControl") }
