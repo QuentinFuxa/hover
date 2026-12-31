@@ -6,6 +6,7 @@ uniform float cut;          // leave out what is around it
 uniform uint pass_;
 uniform vec2 middle;        // what the camera looks at
 uniform vec3 headAt, skyA, skyB;
+uniform vec3 flat_;        // how wide, high and deep the head is, 1 when nothing pushes it
 uniform vec3 arm[42];       // six arms, right then left, front to back: seven points each, three curves that follow on
 uniform vec4 key;           // how far each key is pressed
 out vec4 o;
@@ -52,7 +53,7 @@ float half_(vec3 p, float body, int first) {
 }
 float map(vec3 p) {
   p.z /= SQUASH;
-  float body = smin(length(p - headAt) - 1., egg(p - vec3(0, -.76, 0) - headAt * .5, vec3(.6, .4, .6)), .34), d = 9.;
+  float body = smin((length((p - headAt) / flat_) - 1.) * min(flat_.x, flat_.y), egg(p - vec3(0, -.76, 0) - headAt * .5, vec3(.6, .4, .6)), .34), d = 9.;
   if (p.x > -.4) d = half_(p, body, 0);
   if (p.x < .4) d = min(d, half_(p, body, 3));
   return d * SQUASH;
@@ -65,7 +66,7 @@ float things(vec3 p, out int kind) {
   if (keysOn > .02) {
     vec3 q = V * p - vec3(middle, .30); float r = length(q.xy), a = atan(q.x, -q.y);
     for (int i = 0; i < 4; i++) {
-      float at = radians(-60. + 40. * float(i)), mid = 1.500 + .04 * key[i];
+      float at = radians(-51. + 34. * float(i)), mid = 1.480 + .10 * key[i];
       vec3 b = abs(vec3((a - at) * mid, r - mid, q.z)) - vec3(.42, .092, .07) * vec3(mix(.6, 1., keysOn), keysOn, keysOn) + .06;
       float e = length(max(b, 0.)) + min(max(b.x, max(b.y, b.z)), 0.) - .06;
       if (e < d) { d = e; kind = i + 1; }

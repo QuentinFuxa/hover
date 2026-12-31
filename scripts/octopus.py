@@ -11,7 +11,7 @@
 
 The orb is round, and so is everything here: `MIDDLE` is the middle of the orb, the arms, the keys and the headphones follow its
 circle, and nothing goes past `EDGE`. Lengths count the head as a ball of radius 1; most are 2 over a power of the golden ratio.
-The light is in `octopus.glsl`. The eyes of the orb are not in the images: the app draws them (`Octopus.swift`).
+The light is in `octopus.glsl`. While it types, its arms and its head move as `octopus-typing.py` says. The eyes of the orb are not in the images: the app draws them (`Octopus.swift`).
 """
 
 import json
@@ -33,6 +33,7 @@ SQUASH, FAR, PITCH = 0.555, 9.0, np.radians(14)
 ACROSS, ABOVE = 3.729, 0.45
 EDGE = 40 / 88 * ACROSS
 ENTERS, LOOP, LEAVES = 30, 144, 24
+TYPING = json.loads((Path(__file__).parent / "octopus-typing.json").read_text())
 NAMES = ["rest", "listen", "type", "ask", "cheer", "slump", "sleep"]
 
 
@@ -57,13 +58,17 @@ def bend(pose, rise):
     ]
 
 
+def curves(q):
+    """Three curves that follow on, from the five points of an arm."""
+    return np.array([q[0], q[1], (q[1] + q[2]) / 2, q[2], (q[2] + q[3]) / 2, q[3], q[4]])
+
+
 def arm(pose, rise=0.0, edge=None):
     """`pose`: around the head from the front, start, turn, length, twist on its way, power. `edge`: how far from the middle of the
     orb it may be seen; it gets shorter rather than go past."""
 
     def points(long):
-        q = bend([*pose[:3], long, *pose[4:]], rise)
-        return np.array([q[0], q[1], (q[1] + q[2]) / 2, q[2], (q[2] + q[3]) / 2, q[3], q[4]])
+        return curves(bend([*pose[:3], long, *pose[4:]], rise))
 
     def far(p):
         # Along the three curves, with the radius the arm has there.
@@ -92,7 +97,6 @@ def seen(p):
 
 # Right side, front to back. Each act says what it changes.
 REST = np.array([[25, -6, 175, 1.696, 20, 1.52], [80, 20, 157, 1.573, 4, 1.52], [136, 20, 154, 1.375, -6, 1.52]], float)
-HARD = [(2, 1), (18, 3), (34, 0), (52, 2), (62, 1), (80, 3), (96, 0), (108, 2), (124, 3)]  # when each key is pressed
 
 
 def wave(k, times=1, late=0.0):
@@ -105,12 +109,16 @@ def ease(x):
 
 
 def pressed(which, k):
-    best = 0.0
-    for at, key in HARD:
-        d = (k - at) % LOOP
-        if key == which and d < 18:
-            best = max(best, ease(d / 6) if d < 9 else 1 - ease((d - 9) / 9))
-    return best
+    """How far a key is down."""
+    away = [(k - at) % LOOP for at, key in TYPING["hits"] if key == which]
+    return max(ease((d + 1) / 3) * (1 - ease((d - TYPING["holds"]) / 7)) if d < 40 else 0.0 for d in away)
+
+
+def watch(k):
+    """Where it looks while it types: at the key it is about to hit."""
+    key = min(TYPING["hits"], key=lambda h: (h[0] + 6 - k) % LOOP)[1]
+    a = np.radians(34 * key - 51)
+    return 1.25 * np.sin(a), -0.75 - 0.95 * np.cos(a)
 
 
 def pose(act, k):
@@ -135,14 +143,10 @@ def pose(act, k):
             arms[side, 1] = np.array([84, 58, 128, 1.36, 0, 1.0]) + [0, 2 * wave(k, 2), 3 * wave(k, 2), 0, 0, 0]
         up, lean = -0.06 + 0.02 * wave(k, 2), 0.06 * wave(k)
     if act == "type":
-        # The arms stay on a circle just inside the one of the keys, and pat them from there.
-        up, lean = 0.15 + 0.012 * wave(k, 3), 0.025 * wave(k)
-        for side in range(2):
-            inner, outer = pressed(2 if side == 0 else 1, k), pressed(3 if side == 0 else 0, k)
-            arms[side, 0, :4] = [34, 2 - 2 * inner, 150 - 120 * inner, 2.4]
-            arms[side, 1, :4] = [82, 40 + 10 * outer, 112 - 108 * outer, 2.2]
-            arms[side, 2, 1] += 16
-            edges[side] = 1.27 + 0.21 * inner, 1.29 + 0.19 * outer, 1.33
+        # The two arms behind; the four others are in `typing`.
+        up, lean = TYPING["head"][k][:2]
+        arms[:, 2, 1] += 16
+        edges[:] = 1.33
     if act == "slump":
         for side in range(2):
             arms[side, 0] = [34, 14 + 1.5 * wave(k), 62, 1.42, 18, 1.6]
@@ -155,6 +159,13 @@ def pose(act, k):
             arms[side, :, 3] = [1.72, 1.42, 1.22]
         up, lean = -0.10 + 0.03 * wave(k), -0.12
     return arms, edges, up, lean
+
+
+def typing(k, up):
+    """The four arms that type, as curves: right ones, then left ones, inner and outer. They hold on to the head."""
+    q = np.array(TYPING["arms"][k])
+    q[..., 1] += (up - 0.065) * np.linspace(1, 0, 5) ** 1.5
+    return np.array([[curves(q[side, i]) for i in range(2)] for side in range(2)])
 
 
 PARTS = "arms", "edges", "up", "lean"
@@ -176,6 +187,8 @@ def moment(act, i):
     if act == "type":
         out["keys"] = float(ease((i - 10) / 14) * (1 - ease((i - ENTERS - LOOP) / 11)))
         out["key"] = [pressed(n, k) if ENTERS <= i and not leaves else 0.0 for n in range(4)]
+        out["flat"] = TYPING["head"][k][2] * min(w, 1)
+        out["typing"] = typing(k, out["up"]), w
     if act == "listen":
         out["phones"] = float(ease((i - 6) / 16) * (1 - ease((i - ENTERS - LOOP) / 12)))
     if act == "sleep" and ENTERS <= i and not leaves:
@@ -213,6 +226,8 @@ def frame(
     edges=None,
     up=0.0,
     lean=0.0,
+    flat=0.0,
+    typing=None,
     keys=0.0,
     key=(0, 0, 0, 0),
     phones=0.0,
@@ -233,20 +248,18 @@ def frame(
     ctx.enable(moderngl.BLEND)
     ctx.blend_func = moderngl.ONE, moderngl.ONE
     points = np.array(
-        [
-            arm(arms[s][i], max(up, 0), None if edges is None else edges[s][i]) * [1 - 2 * s, 1, 1]
-            for s in range(2)
-            for i in range(3)
-        ],
-        "f4",
+        [[arm(arms[s][i], max(up, 0), None if edges is None else edges[s][i]) for i in range(3)] for s in range(2)]
     )
+    if typing:
+        points[:, :2] += (typing[0] - points[:, :2]) * typing[1]
+    points[1] *= [-1, 1, 1]
     values = dict(
         res=side, zoom=across / 2 / 2.3704, pitchC=np.cos(PITCH), pitchS=np.sin(PITCH), eyesOn=eyes, keysOn=keys, phonesOn=phones, cut=cut,
-        middle=(0, -above), headAt=(0, up / np.cos(PITCH), 0), skyA=linear("FBF9FF"), skyB=linear("D9CFFB"), key=tuple(key),
+        middle=(0, -above), headAt=(0, up / np.cos(PITCH), 0), flat_=(1 + 0.5 * flat, 1 - flat, 1 + 0.5 * flat), skyA=linear("FBF9FF"), skyB=linear("D9CFFB"), key=tuple(key),
     )  # fmt: skip
     for name, v in values.items():
         prog[name] = v if isinstance(v, tuple) else float(v)
-    prog["arm"].write(points.reshape(-1, 3).tobytes())
+    prog["arm"].write(points.reshape(-1, 3).astype("f4").tobytes())
     for i in range(passes):
         prog["pass_"] = i + 1
         square.render()
@@ -316,6 +329,13 @@ def count(act):
     return LOOP if act == "rest" else ENTERS + LOOP + LEAVES
 
 
+def head(act, i):
+    """Where the head is and how it leans; for `type`, also where it looks, and how much it looks there."""
+    m = moment(act, i)
+    look = [*watch((i - ENTERS) % LOOP), m["keys"]] if act == "type" else []
+    return [round(float(v), 4) for v in (m["up"], m["lean"], *look)]
+
+
 def acts(names):
     side, columns = 88, 18
     y, x = (np.mgrid[:side, :side] + 0.5) / side * 2 - 1
@@ -329,10 +349,7 @@ def acts(names):
             sheet[r : r + side, c : c + side] = a
         save(sheet, ACTS / f"{act}.png")
         print(f"{act}: {n} images, {far:.1f} of 44 from the middle, {time.time() - start:.0f} s", flush=True)
-    heads = {
-        act: [[round(float(m[v]), 4) for v in ("up", "lean")] for m in (moment(act, i) for i in range(count(act)))]
-        for act in NAMES
-    }
+    heads = {act: [head(act, i) for i in range(count(act))] for act in NAMES}
     (ACTS / "heads.json").write_text(json.dumps(heads, separators=(",", ":")))
 
 

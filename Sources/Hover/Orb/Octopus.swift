@@ -49,7 +49,6 @@ import simd
 
     func tick(_ sphere: Sphere, hearing: Bool, _ dt: Double) {
         silence = hearing ? 0 : silence + dt
-        eyes.tick(sphere, dt)
         let change = Motion.still ? 1 : Float(1 - exp(-dt / 0.16))
         grey += ((sphere.ink == .steel ? 1 : 0) - grey) * change
         red += ((sphere.ink == .red ? 1 : 0) - red) * change
@@ -68,6 +67,7 @@ import simd
         let next = sphere.state == .listening ? .listen : wanted
         if next != .rest { acts.read(next) }
         stage.tick(dt, wanted: wanted, still: Motion.still) { acts[$0] != nil }
+        eyes.tick(sphere, keys: acts[stage.act]?.heads[stage.image].dropFirst(2).map(Double.init) ?? [], dt)
     }
 
     /// Nil until its images are read.
@@ -172,7 +172,8 @@ private struct Eyes {
     /// They glide or blink, by something the eye can see.
     private(set) var moving = false
 
-    mutating func tick(_ sphere: Sphere, _ dt: Double) {
+    /// `keys`: where the key it is about to hit is, and how much it looks there rather than where the state says. Empty when it does not type.
+    mutating func tick(_ sphere: Sphere, keys: [Double] = [], _ dt: Double) {
         let still = Motion.still, t = sphere.time, age = sphere.age
         func every(_ seconds: Double, for long: Double) -> Bool { !still && t.truncatingRemainder(dividingBy: seconds) < long }
         func sweep(_ speed: Double) -> Double { still ? 0 : sin(t * speed) }
@@ -202,6 +203,10 @@ private struct Eyes {
         case .asking: look = [0, every(1.8, for: 0.25) ? 0.35 : 0]; tall = 1.15; wide = 1.1
         case .done: next = .happy; look = [0, still || age > 0.7 ? 0 : 0.6 * abs(sin(age * 9))]
         case .failed: next = .crossed; look = [still ? 0 : 0.5 * exp(-age * 5) * sin(age * 46), 0]
+        }
+        if keys.count == 3 {
+            look = simd_mix(look, [keys[0], keys[1]], .init(repeating: keys[2]))
+            tall += (0.8 - tall) * keys[2]; wide += (1 - wide) * keys[2]
         }
         let before = SIMD4(x, y, self.tall, closed)
         func near(_ now: inout Float, _ to: Double, _ time: Double) { now += (Float(to) - now) * (still ? 1 : Float(1 - exp(-dt / time))) }
